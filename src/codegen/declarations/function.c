@@ -178,8 +178,11 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
         const SymbolId parameter_id    = symbol->as.function_symbol.parameters[i];
         const Symbol *parameter_symbol = &ctx->ws->global_symbol_table.symbols[parameter_id];
 
-        LLVMTypeRef parameter_type     = type_to_llvm_type(parameter_symbol->as.parameter_symbol.type_id);
+        const TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
+
+        LLVMTypeRef parameter_type     = type_to_llvm_type(parameter_type_id);
         LLVMValueRef parameter_address = LLVMBuildAlloca(ctx->llvm_builder, parameter_type, "");
+        LLVMSetAlignment(parameter_address, type_get_alignment(ctx, parameter_type_id));
 
         ctx->symbol_map[parameter_id] = parameter_address;
     }

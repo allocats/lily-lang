@@ -9,5 +9,6 @@
 LLVMTypeRef type_to_llvm_type(TypeId id);
 
 bool type_is_string(CodegenCtx *ctx, TypeId id);
+u32 type_get_alignment(CodegenCtx *ctx, TypeId id);
 
 #endif // !LILY_CODEGEN_TYPES_TYPES_H

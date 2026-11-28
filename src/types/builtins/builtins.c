@@ -79,6 +79,9 @@ void type_table_register_builtin_types(
         type->as.struct_type.fields[0] = u8_ptr_id;
         type->as.struct_type.fields[1] = usize_id;
 
+        type->size      = sizeof(u8 *) + sizeof(usize);
+        type->alignment = alignof(u8 *) + alignof(usize);
+
         /*
          *
          * Create the struct for `string`

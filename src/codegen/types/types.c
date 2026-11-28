@@ -131,3 +131,7 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
 inline bool type_is_string(CodegenCtx *ctx, TypeId id) {
     return id == ctx->ws->builtin_types.type_string;
 }
+
+inline u32 type_get_alignment(CodegenCtx *ctx, TypeId id) {
+    return ctx->ws->type_table.entries[id].alignment;
+}

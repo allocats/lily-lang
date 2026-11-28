@@ -291,6 +291,8 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
     // Enter new scope
     symbol->as.struct_symbol.scope_id = resolver_enter_scope(r);
 
+    u32 field_biggest_alignment = 1;
+
     for (u32 i = 0; i < field_count; i += 1) {
         AstNodeId field_id  = node->as.struct_decl.fields.ids[i];
         AstNode *field_node = &file->ast.nodes[field_id];
@@ -357,6 +359,26 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
         struct_type = &r->type_table->entries[struct_type_id];
 
         struct_type->as.struct_type.fields[i] = field_type_id;
+
+        struct_type->size += field_type->size;
+
+        field_biggest_alignment = MAX(field_type->alignment, field_biggest_alignment);
+    }
+
+    if (node->as.struct_decl.alignment_directive != AST_NODE_ID_NONE) {
+        // const eval here
+    } else {
+        struct_type->alignment = field_biggest_alignment;
+
+        if (struct_type->size % struct_type->alignment != 0) {
+            u32 size = 0;
+
+            while (size < struct_type->size) {
+                size += field_biggest_alignment;
+            }
+
+            struct_type->size = size;
+        }
     }
 
     resolver_exit_scope(r);

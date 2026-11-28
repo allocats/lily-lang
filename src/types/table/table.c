@@ -115,7 +115,7 @@ TypeId type_table_intern_nominal(TypeTable *table, TypeKind kind, SymbolId symbo
 
     type->symbol_id = symbol_id;
 
-    type->alignment = 0;
+    type->alignment = 1;
     type->size      = 0;
 
     return id;

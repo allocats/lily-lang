@@ -215,6 +215,7 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
 
     LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, type, "");
+    LLVMSetAlignment(address, type_get_alignment(ctx, node->resolved_type_id));
 
     ctx->symbol_map[node->resolved_symbol_id] = address;
 
