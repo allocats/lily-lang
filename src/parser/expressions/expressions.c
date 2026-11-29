@@ -724,7 +724,7 @@ static AstNodeId parse_member_access(Parser *p, AstNodeId left) {
     node->as.member_access.object = left;
     node->as.member_access.member = member_id;
 
-    node->tokens.end = p->cursor - 1;
+    node->tokens.end = p->cursor;
 
     return id;
 }
@@ -776,6 +776,21 @@ static AstNodeId parse_struct_literal(Parser *p, AstNodeId left) {
                 DIAG_LOC_WHOLE_TOK,
                 "invalid operator in field initializer inside struct literal",
                 "expected '='"
+            );
+
+            return parser_error(p, id, RECOVERY_EXPRESSION);
+        }
+
+        AstNode *field_node = parser_get_node(p, field_init_node->as.binary_op.lhs);
+
+        if (field_node->kind != AST_IDENTIFIER) {
+            diagnostic_add_token_span(
+                thread_context.diagnostic_engine,
+                p->file,
+                DIAG_ERROR,
+                field_node->tokens,
+                "invalid field for struct literal",
+                "expected identifier (e.g. 'foo = 123')"
             );
 
             return parser_error(p, id, RECOVERY_EXPRESSION);
