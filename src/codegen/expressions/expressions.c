@@ -553,7 +553,10 @@ static LLVMValueRef codegen_member_access(CodegenCtx *ctx, const AstNode *node) 
 static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node) {
     const TypeId type_id = node->resolved_type_id;
 
-    if (type_is_kind(&ctx->ws->type_table, type_id, TYPE_STRUCT)) {
+    const TypeKind type_kind = ctx->ws->type_table.entries[type_id].kind;
+
+    switch (type_kind) {
+    case TYPE_STRUCT: {
         // ===== Struct type =====
         LLVMTypeRef struct_type = type_to_llvm_type(type_id);
 
@@ -625,8 +628,60 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         lily_free(types);
 
         return result;
-    } else {
-        UNREACHABLE("");
+    }
+
+    case TYPE_UNION: {
+        assert(node->as.struct_literal.field_inits.count == 1);
+
+        // ===== Union type =====
+        LLVMTypeRef union_type   = type_to_llvm_type(type_id);
+        u32 union_type_alignment = type_get_alignment(ctx, node->resolved_type_id);
+
+        const AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[0];
+        const AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
+
+        assert(field_init_node->kind == AST_BINARY_OP);
+
+        const AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
+        const AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
+
+        LLVMValueRef value = codegen_expression(ctx, expression_node);
+
+        if (!value) {
+            return null;
+        }
+
+        if (LLVMIsNull(value)) {
+            return LLVMConstNull(union_type);
+        }
+
+        // ===== Move builder to the declarations block =====
+        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
+
+        // ===== Allocate slot for the union literal =====
+        LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, union_type, "");
+        LLVMSetAlignment(address, union_type_alignment);
+
+        // ===== Reposition builder back to the function block =====
+        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+
+        // ===== zero initialise the whole byte array =====
+        LLVMValueRef zero_initialiser = LLVMBuildStore(ctx->llvm_builder, LLVMConstNull(union_type), address);
+        LLVMSetAlignment(zero_initialiser, union_type_alignment);
+
+        // ===== the actual value =====
+        LLVMValueRef initialiser = LLVMBuildStore(ctx->llvm_builder, value, address);
+        LLVMSetAlignment(initialiser, union_type_alignment);
+
+        // ===== union literal =====
+        LLVMValueRef result = LLVMBuildLoad2(ctx->llvm_builder, union_type, address, "");
+        LLVMSetAlignment(result, union_type_alignment);
+
+        return result;
+    }
+
+    default:
+        UNREACHABLE("Invalid type in struct literal");
     }
 }
 

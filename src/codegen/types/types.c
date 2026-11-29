@@ -1,5 +1,6 @@
 #include "codegen/types/types.h"
 #include "ast/types.h"
+#include "codegen/types.h"
 #include "symbols/symbol/types.h"
 #include "threadpool/types.h"
 #include "types/builtins/types.h"
@@ -103,6 +104,33 @@ static LLVMTypeRef struct_type_to_llvm_type(TypeId id) {
     return llvm_type;
 }
 
+static LLVMTypeRef union_type_to_llvm_type(TypeId id) {
+    CodegenCtx *ctx = thread_context.codegen_ctx;
+
+    const Type *type     = &ctx->ws->type_table.entries[id];
+    const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[type->symbol_id];
+
+    const bool is_packed = symbol->flags & AST_FLAG_PACKED;
+
+    LLVMTypeRef byte_array = LLVMArrayType2(LLVMInt8TypeInContext(ctx->llvm_ctx), type->size);
+
+    // get the name
+    str8 name_str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
+
+    // null terminate the string temporarily
+    char putback                   = *(name_str.ptr + name_str.len);
+    *(name_str.ptr + name_str.len) = 0;
+
+    LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name_str.ptr);
+
+    // putback the char
+    *(name_str.ptr + name_str.len) = putback;
+
+    LLVMStructSetBody(llvm_type, &byte_array, 1, is_packed);
+
+    return llvm_type;
+}
+
 LLVMTypeRef type_to_llvm_type(TypeId id) {
     CodegenCtx *ctx = thread_context.codegen_ctx;
 
@@ -122,6 +150,9 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
 
     case TYPE_STRUCT:
         return ctx->type_map[id] = struct_type_to_llvm_type(id);
+
+    case TYPE_UNION:
+        return ctx->type_map[id] = union_type_to_llvm_type(id);
 
     default:
         UNREACHABLE("Invalid type");

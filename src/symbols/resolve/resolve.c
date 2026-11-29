@@ -47,6 +47,7 @@ static bool resolve_symbol_body(Workspace *ws, SymbolId id);
 
 static bool resolve_import(Resolver *r, SymbolId id);
 static bool resolve_struct(Resolver *r, SymbolId id);
+static bool resolve_union(Resolver *r, SymbolId id);
 static bool resolve_function(Resolver *r, SymbolId id);
 static bool resolve_variable(Resolver *r, SymbolId id);
 
@@ -213,6 +214,9 @@ static bool resolve_symbol_body(Workspace *ws, SymbolId id) {
     case SYMBOL_STRUCT:
         return resolve_struct(&r, id);
 
+    case SYMBOL_UNION:
+        return resolve_union(&r, id);
+
     case SYMBOL_FUNCTION:
         return resolve_function(&r, id);
 
@@ -367,6 +371,7 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
 
     if (node->as.struct_decl.alignment_directive != AST_NODE_ID_NONE) {
         // const eval here
+        UNREACHABLE("#align is not fully supported yet!");
     } else {
         struct_type->alignment = field_biggest_alignment;
 
@@ -378,6 +383,166 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
             }
 
             struct_type->size = size;
+        }
+    }
+
+    resolver_exit_scope(r);
+
+    /*
+     *
+     * restore the state
+     *
+     */
+    r->file     = r_file_restore;
+    r->ast      = &r_file_restore->ast;
+    r->scope_id = r_scope_restore;
+
+    return result;
+}
+
+static bool resolve_union(Resolver *r, SymbolId id) {
+    Symbol *symbol = resolver_get_symbol(r, id);
+    assert(symbol->kind == SYMBOL_UNION);
+
+    TypeId union_type_id = type_table_intern_nominal(r->type_table, TYPE_UNION, id);
+    assert(union_type_id != TYPE_ID_NONE);
+
+    Type *union_type = &r->type_table->entries[union_type_id];
+
+    symbol->as.union_symbol.resolved_type_id = union_type_id;
+
+    u32 field_count = symbol->as.union_symbol.field_count;
+
+    if (field_count != 0) {
+        u64 fields_size = sizeof(SymbolId) * field_count;
+
+        symbol->as.union_symbol.fields      = arena_alloc(&r->symbol_table->symbol_data_arena, fields_size);
+        symbol->as.union_symbol.field_count = field_count;
+        memset(symbol->as.union_symbol.fields, U8_MAX, fields_size);
+
+        union_type->as.union_type.fields      = arena_alloc(&r->type_table->gpa, fields_size);
+        union_type->as.union_type.field_count = field_count;
+        memset(union_type->as.union_type.fields, U8_MAX, fields_size);
+    }
+
+    bool result = true;
+
+    /*
+     *
+     * backup the state
+     *
+     */
+    File *r_file_restore    = r->file;
+    ScopeId r_scope_restore = r->scope_id;
+
+    /*
+     *
+     * set the new state
+     *
+     */
+    File *file = r->ws->file_interner.entries[symbol->file_id];
+
+    AstNode *node = &file->ast.nodes[symbol->ast_node_id];
+
+    node->resolved_type_id   = union_type_id;
+    node->resolved_symbol_id = id;
+
+    r->file     = file;
+    r->ast      = &file->ast;
+    r->scope_id = file->scope_id;
+
+    // Enter new scope
+    symbol->as.union_symbol.scope_id = resolver_enter_scope(r);
+
+    u32 field_biggest_size = 0;
+
+    for (u32 i = 0; i < field_count; i += 1) {
+        AstNodeId field_id  = node->as.union_decl.fields.ids[i];
+        AstNode *field_node = &file->ast.nodes[field_id];
+
+        StringId field_name_id = global_string_from_local_id(field_node->as.field_decl.name);
+
+        field_node->as.field_decl.name = field_name_id;
+
+        SymbolId field_symbol_id = global_symbol_table_lookup(r->symbol_table, r->scope_id, field_name_id);
+
+        symbol = resolver_get_symbol(r, id);
+
+        if (field_symbol_id != GLOBAL_SYMBOL_ID_NONE) {
+            resolver_error_symbol_redefined(r, field_node, field_symbol_id, field_name_id);
+            result = false;
+            break;
+        }
+
+        TypeId field_type_id = resolve_type_expression(r, field_node->as.field_decl.type_expr);
+
+        if (field_type_id == TYPE_ID_NONE) {
+            result = false;
+            break;
+        }
+
+        const Type *field_type = &r->type_table->entries[field_type_id];
+
+        if (field_type->kind == TYPE_UNION) {
+            bool union_is_a_legal_field = resolve_symbol(r->ws, field_type->symbol_id);
+
+            symbol = resolver_get_symbol(r, id);
+
+            if (!union_is_a_legal_field) {
+                result = false;
+                break;
+            }
+        }
+
+        field_symbol_id = global_scope_intern(r->symbol_table, r->scope_id, field_name_id);
+
+        Symbol *field_symbol = resolver_get_symbol(r, field_symbol_id);
+
+        field_symbol->kind        = SYMBOL_FIELD;
+        field_symbol->state       = RESOLVE_RESOLVED;
+        field_symbol->file_id     = r->file->id;
+        field_symbol->ast_node_id = field_id;
+        field_symbol->flags       = field_node->flags;
+
+        field_symbol->as.field_symbol.type_id = field_type_id;
+        field_symbol->as.field_symbol.index   = 0;
+
+        /*
+         *
+         * Type and tag the AST
+         *
+         */
+        field_node->resolved_type_id   = field_type_id;
+        field_node->resolved_symbol_id = field_symbol_id;
+
+        symbol = resolver_get_symbol(r, id);
+
+        symbol->as.union_symbol.fields[i] = field_symbol_id;
+
+        union_type = &r->type_table->entries[union_type_id];
+
+        union_type->as.union_type.fields[i] = field_type_id;
+
+        if (field_type->size > field_biggest_size) {
+            field_biggest_size = field_type->size;
+
+            union_type->size      = field_biggest_size;
+            union_type->alignment = field_type->alignment;
+        }
+    }
+
+    if (node->as.union_decl.alignment_directive != AST_NODE_ID_NONE) {
+        // const eval here
+        UNREACHABLE("#align is not fully supported yet!");
+    } else {
+        if (union_type->size % union_type->alignment != 0) {
+            u32 size = 0;
+
+            while (size < union_type->size) {
+                size += union_type->alignment;
+            }
+
+            union_type->size = size;
         }
     }
 
