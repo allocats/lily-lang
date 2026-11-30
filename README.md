@@ -10,3 +10,7 @@ main :: fn() {
     println("Hello world :3");
 }
 ```
+
+## Documentation
+
+The docs can be found [here](https://github.com/allocats/lily-lang/blob/main/DOCS.md) <3
