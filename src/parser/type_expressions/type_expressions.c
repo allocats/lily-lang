@@ -304,15 +304,16 @@ AstNodeId parse_type_expression(Parser *p) {
         if (
             primary_node->kind != AST_IDENTIFIER &&
             primary_node->kind != AST_MEMBER_ACCESS &&
-            primary_node->kind != AST_EXECUTE_DIRECTIVE
+            primary_node->kind != AST_EXECUTE_DIRECTIVE &&
+            (primary_node->kind == AST_UNARY_OP && primary_node->as.unary_op.op != TOK_KW_TYPE_OF)
         ) {
             diagnostic_add_token_span(
                 thread_context.diagnostic_engine,
                 p->file,
                 DIAG_ERROR,
                 primary_node->tokens,
-                "expected type name, member access, or #execute call",
-                "base type must be an identifier, member access, or #execute call"
+                "expected type name, member access, #execute call or type_of()",
+                "base type must be an identifier, member access, #execute call or type_of()"
             );
 
             AstNodeId id = parser_create_node(p);

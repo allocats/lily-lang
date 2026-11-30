@@ -4,6 +4,7 @@
 #include "files/types.h"
 #include "lexer/types.h"
 #include "threadpool/types.h"
+#include "tokens/kinds.h"
 #include "tokens/types.h"
 #include "utils/debug.h"
 #include "utils/macros.h"
@@ -285,6 +286,12 @@ static void lex_word(Lexer *lexer) {
         case 'f':
             token->kind = (memcmp(start, "foreign", 7) == 0) ? TOK_KW_FOREIGN : TOK_IDENTIFIER;
             break;
+        case 's':
+            token->kind = (memcmp(start, "size_of", 7) == 0) ? TOK_KW_SIZE_OF : TOK_IDENTIFIER;
+            break;
+        case 't':
+            token->kind = (memcmp(start, "type_of", 7) == 0) ? TOK_KW_TYPE_OF : TOK_IDENTIFIER;
+            break;
         default:
             token->kind = TOK_IDENTIFIER;
         }
@@ -292,6 +299,9 @@ static void lex_word(Lexer *lexer) {
 
     case 8: {
         switch (start[0]) {
+        case 'a':
+            token->kind = (memcmp(start, "align_of", 8) == 0) ? TOK_KW_ALIGN_OF : TOK_IDENTIFIER;
+            break;
         case 'c':
             token->kind = (memcmp(start, "continue", 8) == 0) ? TOK_KW_CONTINUE : TOK_IDENTIFIER;
             break;

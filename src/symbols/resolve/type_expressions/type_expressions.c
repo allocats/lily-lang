@@ -6,10 +6,12 @@
 #include "ids.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
+#include "symbols/resolve/expressions/expressions.h"
 #include "symbols/resolve/types.h"
 #include "symbols/symbol/kinds.h"
 #include "symbols/symbol/symbol.h"
 #include "symbols/table/global/table.h"
+#include "tokens/kinds.h"
 #include "types/table/table.h"
 #include "utils/macros.h"
 #include "utils/types.h"
@@ -219,6 +221,16 @@ static TypeId resolve_base_type(Resolver *r, AstNodeId id) {
         }
 
         return symbol_get_type(r->symbol_table, member_symbol_id);
+    }
+
+    case AST_UNARY_OP: {
+        if (node->as.unary_op.op != TOK_KW_TYPE_OF) {
+            return TYPE_ID_NONE;
+        }
+
+        AstNode *operand = &r->file->ast.nodes[node->as.unary_op.operand];
+
+        return resolve_expression(r, operand, TYPE_ID_NONE);
     }
 
     default:

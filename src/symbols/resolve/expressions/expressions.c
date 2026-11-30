@@ -9,6 +9,7 @@
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/types.h"
 #include "symbols/resolve/resolve.h"
+#include "symbols/resolve/type_expressions/type_expressions.h"
 #include "symbols/resolve/types.h"
 #include "symbols/symbol/kinds.h"
 #include "symbols/symbol/symbol.h"
@@ -86,6 +87,13 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
 
     case AST_STRUCT_LITERAL:
         return resolve_struct_literal(r, node, expected_type);
+
+    case AST_TYPE_ARRAY:
+    case AST_TYPE_BASE:
+    case AST_TYPE_POINTER:
+    case AST_TYPE_SLICE:
+    case AST_TYPE_FUNCTION:
+        return resolve_type_expression(r, node->id);
 
     default:
         UNREACHABLE("Impossilbe expression %s", AST_KIND_STRINGS[node->kind]);
@@ -178,6 +186,8 @@ static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type) 
 
 static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type) {
     AstNode *operand_node = &r->ast->nodes[node->as.unary_op.operand];
+
+    const TypeId i64_type = r->builtin_types.type_i64;
 
     // ===== Operand type hint =====
     TypeId operand_type_hint = TYPE_ID_NONE;
@@ -295,6 +305,51 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
         }
 
         return operand_type_id;
+    }
+
+    case TOK_KW_SIZE_OF: {
+        const Type *operand_type = &r->type_table->entries[operand_type_id];
+
+        const u32 size = operand_type->size;
+
+        node->kind                  = AST_LITERAL;
+        node->as.literal.kind       = LITERAL_INTEGER;
+        node->as.literal.as.integer = size;
+
+        if (expected_type != TYPE_ID_NONE && type_is_int(r->builtin_types, expected_type)) {
+            return expected_type;
+        } else {
+            return i64_type;
+        }
+    }
+
+    case TOK_KW_ALIGN_OF: {
+        const Type *operand_type = &r->type_table->entries[operand_type_id];
+
+        const u32 align = operand_type->alignment;
+
+        node->kind                  = AST_LITERAL;
+        node->as.literal.kind       = LITERAL_INTEGER;
+        node->as.literal.as.integer = align;
+
+        if (expected_type != TYPE_ID_NONE && type_is_int(r->builtin_types, expected_type)) {
+            return expected_type;
+        } else {
+            return i64_type;
+        }
+    }
+
+    case TOK_KW_TYPE_OF: {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            node->tokens,
+            "cannot use type_of() in a none type expression",
+            null
+        );
+
+        return TYPE_ID_NONE;
     }
 
     default:

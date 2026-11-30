@@ -6,6 +6,7 @@
 #include "parser/parser.h"
 #include "parser/recovery/recovery.h"
 #include "parser/recovery/types.h"
+#include "parser/type_expressions/type_expressions.h"
 #include "string_interner/local/interner.h"
 #include "threadpool/types.h"
 #include "tokens/kinds.h"
@@ -366,20 +367,166 @@ static AstNodeId parse_unary(Parser *p) {
 
         parser_advance(p); // advance past `operator`
 
-        AstNodeId operand_id = parse_unary(p);
+        if (operator_tok.kind == TOK_KW_SIZE_OF || operator_tok.kind == TOK_KW_ALIGN_OF) {
+            AstNodeId id = parser_create_node(p);
 
-        AstNodeId id  = parser_create_node(p);
-        AstNode *node = parser_get_node(p, id);
+            if (!parser_check(p, TOK_L_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
 
-        node->kind = AST_UNARY_OP;
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected '('",
+                    "add a '(' here"
+                );
 
-        node->as.unary_op.op      = operator_tok.kind;
-        node->as.unary_op.operand = operand_id;
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
 
-        node->tokens.start = starting_token_index;
-        node->tokens.end   = p->cursor - 1;
+            parser_advance(p);
 
-        return id;
+            if (parser_check(p, TOK_R_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected type expression",
+                    "add a type expression here"
+                );
+
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            AstNodeId type_expr = parse_type_expression(p);
+
+            if (parser_is_node(p, type_expr, AST_ERROR)) {
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            if (!parser_check(p, TOK_R_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected ')'",
+                    "add a ')' here"
+                );
+
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            parser_advance(p);
+
+            AstNode *node = parser_get_node(p, id);
+
+            node->kind = AST_UNARY_OP;
+
+            node->as.unary_op.op      = operator_tok.kind;
+            node->as.unary_op.operand = type_expr;
+
+            node->tokens.start = starting_token_index;
+            node->tokens.end   = p->cursor;
+
+            return id;
+        } else if (operator_tok.kind == TOK_KW_TYPE_OF) {
+            AstNodeId id = parser_create_node(p);
+
+            if (!parser_check(p, TOK_L_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected '('",
+                    "add a '(' here"
+                );
+
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            parser_advance(p);
+
+            if (parser_check(p, TOK_R_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected type expression",
+                    "add a type expression here"
+                );
+
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            AstNodeId operand_id = parse_unary(p);
+
+            if (parser_is_node(p, operand_id, AST_ERROR)) {
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            if (!parser_check(p, TOK_R_PAREN)) {
+                Token previous = parser_peek_behind_by(p, 1);
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    &previous,
+                    DIAG_LOC_END_OF_TOK,
+                    "expected ')'",
+                    "add a ')' here"
+                );
+
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
+            parser_advance(p);
+
+            AstNode *node = parser_get_node(p, id);
+
+            node->kind = AST_UNARY_OP;
+
+            node->as.unary_op.op      = operator_tok.kind;
+            node->as.unary_op.operand = operand_id;
+
+            node->tokens.start = starting_token_index;
+            node->tokens.end   = p->cursor;
+
+            return id;
+        } else {
+            AstNodeId operand_id = parse_unary(p);
+
+            AstNodeId id  = parser_create_node(p);
+            AstNode *node = parser_get_node(p, id);
+
+            node->kind = AST_UNARY_OP;
+
+            node->as.unary_op.op      = operator_tok.kind;
+            node->as.unary_op.operand = operand_id;
+
+            node->tokens.start = starting_token_index;
+            node->tokens.end   = p->cursor - 1;
+
+            return id;
+        }
     }
 
     return parse_postfix(p);
@@ -902,6 +1049,9 @@ static bool is_unary_op(TokenKind kind) {
     case TOK_MINUS:
     case TOK_BANG:
     case TOK_TILDE:
+    case TOK_KW_TYPE_OF:
+    case TOK_KW_SIZE_OF:
+    case TOK_KW_ALIGN_OF:
         return true;
 
     default:
