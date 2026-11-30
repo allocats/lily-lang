@@ -26,10 +26,10 @@ static bool is_token_sync_token(RecoveryKind recovery_kind, TokenKind kind) {
         return kind == TOK_EOF || kind == TOK_HASHTAG;
 
     case RECOVERY_EXPRESSION:
-        return expr_sync_tokens & (1 << kind);
+        return expr_sync_tokens & ((u64)1 << (u64)kind);
 
     case RECOVERY_STATEMENT:
-        return stmt_sync_tokens & (1 << kind);
+        return stmt_sync_tokens & ((u64)1 << (u64)kind);
 
     case RECOVERY_NONE:
         return true;

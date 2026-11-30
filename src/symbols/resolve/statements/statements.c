@@ -139,6 +139,10 @@ bool resolve_defer_statement(Resolver *r, AstNode *node) {
 
     AstNode *expression = &r->ast->nodes[node->as.defer_stmt.expr];
 
+    if (expression->kind == AST_BLOCK) {
+        return resolve_block(r, expression->id);
+    }
+
     TypeId expression_type_id = resolve_expression(r, expression, TYPE_ID_NONE);
 
     if (expression_type_id == TYPE_ID_NONE) {

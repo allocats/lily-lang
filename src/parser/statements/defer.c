@@ -21,7 +21,7 @@ AstNodeId parse_defer_statement(Parser *p) {
 
     parser_advance(p); // advance past `defer`
 
-    AstNodeId expression_id = parse_expression(p);
+    AstNodeId expression_id = parser_check(p, TOK_L_BRACE) ? parse_block(p) : parse_expression(p);
 
     if (!parser_check(p, TOK_SEMI)) {
         Token previous = parser_peek_behind_by(p, 1);
@@ -36,7 +36,7 @@ AstNodeId parse_defer_statement(Parser *p) {
             "add a ';' here"
         );
 
-        return parser_error(p, id, RECOVERY_STATEMENT);
+        return parser_error(p, id, RECOVERY_NONE);
     }
 
     node = parser_get_node(p, id);

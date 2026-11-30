@@ -1,5 +1,7 @@
 # Lily
 
+*Lily is a simple procedural programming language, aiming to bring the joy I find in C into a more modern and more fun approach.*
+
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣤⣤⡤⠀⠀⠀⠀⠀⠀⠀⠀⠀
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⣿⣿⠛⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 ⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡴⣡⣿⡿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
@@ -59,7 +61,7 @@ a: i32 = 0;
 a := 0;
 ```
 
-Making a variable constant can be done in two ways, either through the **const** keyword or through the `:` operator. An intialiser must be present for a constant declaration
+Making a variable constant can be done in two ways, either through the **const** keyword or through the `:` operator. An intialiser must be present for a constant declaration, furthermore constants cannot be mutated or reassigned.
 
 ```
 a : i32 : 0;
@@ -77,6 +79,44 @@ a :: 0;
 Assignment statements assign a new value to a location 
 
 ```
-x := 123; // declare new variable 'x' with the value 123
+x := 123; // declare variable 'x' with the value 123
 x = 234; // assign 234 to x
+```
+
+Lily also supports compound assignments
+
+`+=`, `-=`, `*=`, `/=`, `%=`, `^=`, `|=`, `&=`, `>>=`, `<<=`
+
+## Defers
+
+Defer statements are statements that are made to be run at scope exit. In lily, defers run before the block returns and execute in reverse order.
+
+Example:
+
+```
+main :: fn() {
+    defer println("a");
+    defer println("b");
+    defer println("c");
+}
+```
+
+Will output the following:
+
+```
+c 
+b 
+a
+```
+
+Blocks can also be deferred!
+
+```
+main :: fn() {
+    defer {
+        println("a");
+        println("b");
+        println("c");
+    };
+}
 ```

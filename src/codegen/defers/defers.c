@@ -1,6 +1,7 @@
 #include "codegen/defers/defers.h"
 #include "ast/types.h"
 #include "codegen/expressions/expressions.h"
+#include "codegen/statements/statements.h"
 #include "codegen/types.h"
 #include "ids.h"
 
@@ -60,7 +61,11 @@ static bool emit_stack(CodegenCtx *ctx, DeferStack *stack) {
         const AstNodeId id  = stack->ids[i - 1];
         const AstNode *node = &ctx->file->ast.nodes[id];
 
-        if (!codegen_expression(ctx, node)) {
+        if (node->kind == AST_BLOCK) {
+            if (!codegen_block(ctx, node)) {
+                return false;
+            }
+        } else if (!codegen_expression(ctx, node)) {
             return false;
         }
     }
