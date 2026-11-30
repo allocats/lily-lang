@@ -51,7 +51,10 @@ Lily is a simple low level sytems procedural programming language, aiming to bri
 ⠀⠀⠀⠑⢄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
 
 
-### Hello world
+## Example: Hello world
+
+The bog standard example to print to the terminal
+
 ```odin
 #import "std/io";
 
