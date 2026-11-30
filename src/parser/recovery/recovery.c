@@ -10,9 +10,29 @@
  *
  */
 
-static constexpr u64 stmt_sync_tokens = (u64)0 | ((u64)1 << TOK_EOF) | ((u64)1 << TOK_KW_IF) | ((u64)1 << TOK_KW_FOR) | ((u64)1 << TOK_KW_WHILE) | ((u64)1 << TOK_KW_DEFER) | ((u64)1 << TOK_KW_RETURN) | ((u64)1 << TOK_R_BRACE) | ((u64)1 << TOK_SEMI) | ((u64)1 << TOK_HASHTAG);
+#define TOK_BIT(kind) ((u64)1 << (u64)(kind))
 
-static constexpr u64 expr_sync_tokens = (u64)0 | ((u64)1 << TOK_EOF) | ((u64)1 << TOK_L_PAREN) | ((u64)1 << TOK_L_BRACE) | ((u64)1 << TOK_L_BRACKET) | ((u64)1 << TOK_R_PAREN) | ((u64)1 << TOK_R_BRACE) | ((u64)1 << TOK_R_BRACKET) | ((u64)1 << TOK_COMMA) | ((u64)1 << TOK_SEMI);
+// clang-format off
+static constexpr u64 stmt_sync_tokens = TOK_BIT(TOK_EOF)       |
+                                        TOK_BIT(TOK_KW_IF)     |
+                                        TOK_BIT(TOK_KW_FOR)    |
+                                        TOK_BIT(TOK_KW_WHILE)  |
+                                        TOK_BIT(TOK_KW_DEFER)  |
+                                        TOK_BIT(TOK_KW_RETURN) |
+                                        TOK_BIT(TOK_R_BRACE)   |
+                                        TOK_BIT(TOK_SEMI)      |
+                                        TOK_BIT(TOK_HASHTAG);
+
+static constexpr u64 expr_sync_tokens = TOK_BIT(TOK_EOF)       |
+                                        TOK_BIT(TOK_L_PAREN)   |
+                                        TOK_BIT(TOK_L_BRACE)   |
+                                        TOK_BIT(TOK_L_BRACKET) |
+                                        TOK_BIT(TOK_R_PAREN)   |
+                                        TOK_BIT(TOK_R_BRACE)   |
+                                        TOK_BIT(TOK_R_BRACKET) |
+                                        TOK_BIT(TOK_COMMA)     |
+                                        TOK_BIT(TOK_SEMI);
+// clang-format on
 
 /*
  *
@@ -26,10 +46,10 @@ static bool is_token_sync_token(RecoveryKind recovery_kind, TokenKind kind) {
         return kind == TOK_EOF || kind == TOK_HASHTAG;
 
     case RECOVERY_EXPRESSION:
-        return expr_sync_tokens & ((u64)1 << (u64)kind);
+        return expr_sync_tokens & TOK_BIT(kind);
 
     case RECOVERY_STATEMENT:
-        return stmt_sync_tokens & ((u64)1 << (u64)kind);
+        return stmt_sync_tokens & TOK_BIT(kind);
 
     case RECOVERY_NONE:
         return true;
