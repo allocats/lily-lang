@@ -53,7 +53,7 @@
 
 ## Variable Declarations
 
-Declaring varibles can be done in a few ways. Lily has basic type inference only at the declaration level meaning types can be omitted in a variable declaration if an intialiser is specified.
+Declaring variables can be done in a few ways. Lily has basic type inference only at the declaration level meaning types can be omitted in a variable declaration if an intialiser is specified.
 
 ```
 a: i32;
