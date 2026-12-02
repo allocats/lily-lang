@@ -53,6 +53,11 @@ typedef enum {
     OS_WINDOWS,
 } TargetOS;
 
+typedef enum {
+    OPT_NONE,
+    OPT_RELEASE,
+} WorkspaceOptimisationLevel;
+
 /*
  *  ====================================
  *
@@ -64,8 +69,12 @@ typedef enum {
 typedef struct {
     u64 flags;
 
-    char *output_path;
-    char *build_directory;
+    WorkspaceOptimisationLevel optimisation_level;
+
+    str8 build_directory;
+
+    str8 output_directory;
+    str8 output_name;
 
     TargetOS target_os;
 } WorkspaceBuildOptions;
@@ -89,6 +98,13 @@ typedef struct {
      * 
      */
     str8 name;
+
+    /*
+     *
+     * new stuff
+     *
+     */
+    WorkspaceBuildOptions options;
 
     /*
      *

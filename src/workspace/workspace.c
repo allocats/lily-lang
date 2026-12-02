@@ -27,6 +27,7 @@
 #include "utils/timer.h"
 #include "utils/types.h"
 #include "utils/wrappers.h"
+#include "workspace/types.h"
 
 #include <assert.h>
 #include <linux/limits.h>
@@ -52,11 +53,13 @@ typedef struct {
  *
  */
 
-void workspace_init(Workspace *ws, WorkspaceId id, const char *name) {
+void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
     assert(ws != null);
 
+    debug_log("Creating Workspace %u: %.*s", id, STR8_FMT(name));
+
     ws->id             = id;
-    ws->name           = STR8_FROM_CSTR(name);
+    ws->name           = name;
     ws->target_os      = OS_LINUX;
     ws->entry_point_id = GLOBAL_SYMBOL_ID_NONE;
 
@@ -72,6 +75,8 @@ void workspace_init(Workspace *ws, WorkspaceId id, const char *name) {
     standard_library_map_init(ws);
 
     type_table_init(&ws->type_table);
+
+    debug_log("Created Workspace %u: %.*s", id, STR8_FMT(name));
 }
 
 void workspace_destroy(Workspace *ws) {
@@ -379,4 +384,61 @@ FileId standard_library_map_get_module(StandardLibraryMap *map, StringId id) {
     assert(index < map->count);
 
     return map->entries[index].file_id;
+}
+
+/*
+ *  ===================================
+ * 
+ *              New Stuff
+ *
+ *  ===================================
+ */
+
+Workspace *create_workspace(str8 name) {
+    if (driver.workspace_count >= driver.workspace_capacity) {
+        u64 old_size = sizeof(Workspace *) * driver.workspace_capacity;
+        u64 new_size = old_size * 2;
+
+        driver.workspaces = arena_realloc(&driver.workspace_arena, driver.workspaces, old_size, new_size);
+        driver.workspace_capacity *= 2;
+    }
+
+    WorkspaceId id = driver.workspace_count++;
+
+    Workspace *ws = arena_calloc(&driver.workspace_arena, sizeof(Workspace));
+
+    workspace_init(ws, id, name);
+
+    driver.workspaces[id] = ws;
+
+    return ws;
+}
+
+void set_workspace_build_directory(Workspace *ws, const str8 path) {
+    ws->options.build_directory = path;
+}
+
+void set_workspace_output_directory(Workspace *ws, const str8 path) {
+    ws->options.output_directory = path;
+}
+
+void set_workspace_output_name(Workspace *ws, const str8 name) {
+    ws->options.output_name = name;
+}
+
+void set_workspace_optimisation_level(Workspace *ws, const WorkspaceOptimisationLevel level) {
+    ws->options.optimisation_level = level;
+}
+
+void set_workspace_target_os(Workspace *ws, const TargetOS os) {
+    ws->options.target_os = os;
+}
+
+void set_workspace_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count) {
+    // TODO
+    return;
+}
+
+void add_source_file_to_workspace(Workspace *ws, const str8 path) {
+    file_intern(&ws->file_interner, path);
 }

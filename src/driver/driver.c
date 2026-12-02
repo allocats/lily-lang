@@ -153,12 +153,12 @@ void driver_init(Driver *driver, const char *home) {
 
     // array of pointers because files can spawn new workspaces, lifetimes will be headache with threading
     // if it was an array of structs as opposed to an array of pointers i think
-    driver->workspaces      = arena_calloc(&driver->workspace_arena, sizeof(Workspace *));
-    driver->workspace_count = 1;
+    driver->workspaces         = arena_calloc(&driver->workspace_arena, sizeof(Workspace *) * 8);
+    driver->workspace_count    = 0;
+    driver->workspace_capacity = 8;
 
-    driver->workspaces[0] = arena_calloc(&driver->workspace_arena, sizeof(Workspace));
-
-    workspace_init(driver->workspaces[0], 0, "Lily Program");
+    Workspace *default_ws = create_workspace(STR8_FROM_CSTR("Lily Program"));
+    UNUSED(default_ws);
 }
 
 void driver_destroy(Driver *driver) {

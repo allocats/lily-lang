@@ -7,7 +7,7 @@
 
 static bool emit_stack(CodegenCtx *ctx, DeferStack *stack);
 
-void defer_context_enter(CodegenCtx *ctx) {
+DeferStack *defer_context_enter(CodegenCtx *ctx) {
     DeferStack *new_stack = arena_alloc(&ctx->defer_ctx.arena, sizeof(DeferStack));
 
     new_stack->ids      = arena_alloc(&ctx->defer_ctx.arena, sizeof(AstNodeId) * 4);
@@ -16,6 +16,8 @@ void defer_context_enter(CodegenCtx *ctx) {
     new_stack->previous = ctx->defer_ctx.stack;
 
     ctx->defer_ctx.stack = new_stack;
+
+    return new_stack;
 }
 
 void defer_context_exit(CodegenCtx *ctx) {

@@ -22,6 +22,7 @@ typedef struct {
 
     Workspace **workspaces;
     u32 workspace_count;
+    u32 workspace_capacity;
 
     LocalStringInterner *local_string_interners;
     u8 local_string_interner_count;
