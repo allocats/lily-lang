@@ -2,6 +2,7 @@
 #include "utils/macros.h"
 #include "utils/timer.h"
 #include "utils/types.h"
+#include "workspace/flags.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -60,7 +61,7 @@ void cli_print_compiler_stats(Timer *frontend_timer, Timer *backend_timer, Timer
     fflush(stdout);
 }
 
-void cli_print_workspace_stats(Workspace *ws) {
+void cli_print_workspace_stats(const Workspace *ws) {
     u32 file_count          = ws->file_interner.count;
     u32 total_lines_of_code = 0;
 

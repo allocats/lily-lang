@@ -245,6 +245,10 @@ void compile_workspace(Workspace *ws) {
 
     timer_end(&ws->frontend_timer);
 
+    if (ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT) {
+        return;
+    }
+
     timer_start(&ws->backend_timer);
 
     if (!codegen(ws)) {

@@ -48,6 +48,8 @@ static bool codegen_ast(CodegenCtx *ctx);
 static bool codegen_node(CodegenCtx *ctx, const AstNode *node);
 
 bool codegen(Workspace *ws) {
+    assert(!(ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT));
+
     // ==== initialisation ====
     intrinsic_table_init(&ws->global_string_interner);
 

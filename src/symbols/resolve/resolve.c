@@ -21,6 +21,7 @@
 #include "types/table/table.h"
 #include "utils/macros.h"
 #include "utils/types.h"
+#include "workspace/flags.h"
 #include "workspace/types.h"
 
 #include <assert.h>
@@ -77,14 +78,16 @@ bool resolve_symbols(Workspace *ws) {
         }
     }
 
-    if (ws->entry_point_id == GLOBAL_SYMBOL_ID_NONE) {
+    if (ws->entry_point_id == GLOBAL_SYMBOL_ID_NONE && !(ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT)) {
         diagnostic_add_generic(
             &driver.global_diagnostic_engine,
             DIAG_ERROR,
-            "no entrypoint function (main) found for Workspace %u (%.*s)",
+            "no entrypoint function (main) found for Workspace %u (\"%.*s\")\n",
             ws->id,
             STR8_FMT(ws->name)
         );
+
+        result = false;
     }
 
     return result;

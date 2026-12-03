@@ -8,6 +8,7 @@
 #include "symbols/table/global/table.h"
 #include "symbols/table/global/types.h"
 #include "utils/macros.h"
+#include "workspace/flags.h"
 
 extern Driver driver;
 extern thread_local ThreadContext thread_context;
@@ -62,6 +63,11 @@ static void resolve_imports_for_file(Resolver *r) {
 
         case AST_IMPORT_DECL: {
             i = node->as.import_decl.import;
+        } break;
+
+        // TODO: Add this in another pass where we do #execute, or in parser or in the resolver?
+        case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE: {
+            r->ws->options.flags |= WORKSPACE_FLAG_NO_OUTPUT;
         } break;
 
         default:

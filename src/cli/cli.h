@@ -20,6 +20,6 @@ void cli_print_home_error(const char *arg);
 [[deprecated("Use workspaces")]]
 void cli_print_compiler_stats(Timer *frontend_timer, Timer *backend_timer, Timer *linker_timer);
 
-void cli_print_workspace_stats(Workspace *ws);
+void cli_print_workspace_stats(const Workspace *ws);
 
 #endif // !LILY_CLI_H

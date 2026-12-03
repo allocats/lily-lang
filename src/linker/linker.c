@@ -13,6 +13,8 @@ extern char **environ;
 extern Driver driver;
 
 i32 linker_run(Workspace *ws) {
+    assert(!(ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT));
+
     u32 file_count = ws->file_interner.count;
 
     arena_reset(&driver.scratch_arena);

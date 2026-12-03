@@ -36,7 +36,7 @@ static thread_local char relative_scratch[PATH_MAX] = {0};
  * this MUST be updated as new directives are added
  *
  */
-static constexpr u32 directive_count          = 5;
+static constexpr u32 directive_count          = 6;
 static AstKind directive_lut[directive_count] = {0};
 
 /*
@@ -49,6 +49,7 @@ static AstNodeId parse_import_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_include_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_execute_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_align_directive(Parser *p, AstNodeId id);
+static AstNodeId parse_workspace_no_output_directive(Parser *p, AstNodeId id);
 
 /*
  *
@@ -58,15 +59,16 @@ static AstNodeId parse_align_directive(Parser *p, AstNodeId id);
 
 void init_directive_lut(LocalStringInterner *string_interner) {
     assert(local_string_get_id(local_string_intern_cstr(string_interner, "import")) == 0);
-    assert(local_string_get_id(local_string_intern_cstr(string_interner, "align")) < directive_count);
+    assert(local_string_get_id(local_string_intern_cstr(string_interner, "workspace_no_output")) < directive_count);
 
 #define intern(string) local_string_get_id(local_string_intern_cstr(string_interner, string))
 
-    directive_lut[intern("import")]  = AST_IMPORT_DIRECTIVE;
-    directive_lut[intern("include")] = AST_INCLUDE_DIRECTIVE;
-    directive_lut[intern("execute")] = AST_EXECUTE_DIRECTIVE;
-    directive_lut[intern("packed")]  = AST_PACKED_DIRECTIVE;
-    directive_lut[intern("align")]   = AST_ALIGN_DIRECTIVE;
+    directive_lut[intern("import")]              = AST_IMPORT_DIRECTIVE;
+    directive_lut[intern("include")]             = AST_INCLUDE_DIRECTIVE;
+    directive_lut[intern("execute")]             = AST_EXECUTE_DIRECTIVE;
+    directive_lut[intern("packed")]              = AST_PACKED_DIRECTIVE;
+    directive_lut[intern("align")]               = AST_ALIGN_DIRECTIVE;
+    directive_lut[intern("workspace_no_output")] = AST_WORKSPACE_NO_OUTPUT_DIRECTIVE;
 
 #undef intern
 
@@ -139,6 +141,9 @@ AstNodeId parse_directive(Parser *p) {
 
     case AST_ALIGN_DIRECTIVE:
         return parse_align_directive(p, id);
+
+    case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE:
+        return parse_workspace_no_output_directive(p, id);
 
     default:
         UNREACHABLE("Found %s", AST_KIND_STRINGS[directive_kind]);
@@ -428,6 +433,32 @@ static AstNodeId parse_align_directive(Parser *p, AstNodeId id) {
     node->as.align_directive.expr = alignment_expression_id;
 
     node->tokens.end = p->cursor - 1;
+
+    return id;
+}
+
+static AstNodeId parse_workspace_no_output_directive(Parser *p, AstNodeId id) {
+    AstNode *node = parser_get_node(p, id);
+
+    node->kind = AST_WORKSPACE_NO_OUTPUT_DIRECTIVE;
+
+    if (!parser_check(p, TOK_SEMI)) {
+        Token previous = parser_peek_behind_by(p, 1);
+
+        diagnostic_add_token(
+            thread_context.diagnostic_engine,
+            p->file,
+            DIAG_ERROR,
+            &previous,
+            DIAG_LOC_END_OF_TOK,
+            "expetced ';'",
+            "add a ';' here"
+        );
+
+        return parser_error(p, id, RECOVERY_NONE);
+    }
+
+    parser_advance(p); // advance past `;`
 
     return id;
 }
