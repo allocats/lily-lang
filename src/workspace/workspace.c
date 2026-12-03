@@ -77,7 +77,7 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
     ws->name           = name;
     ws->entry_point_id = GLOBAL_SYMBOL_ID_NONE;
 
-    ws->options = (WorkspaceBuildOptions) {
+    ws->options = (WorkspaceBuildOptions){
         .optimisation_level = OPT_NONE,
         .target_os          = OS_LINUX,
         .build_directory    = STR8_FROM_CSTR("./.build"),
@@ -475,7 +475,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
     bool result = true;
 
     for (u32 i = 0; i < arg_count; i += 1) {
-        const str8 arg = args[i];
+        const str8 arg    = args[i];
         const StringId id = local_string_intern_str8(interner, arg);
 
         if (arg.len < 2) {
@@ -509,7 +509,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
                 result = false;
                 continue;
             }
-            
+
             const char *extension_ptr = arg.ptr + (arg.len - 5);
 
             if (strncmp(extension_ptr, ".lily", 5) != 0) {
@@ -520,7 +520,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
 
             DispatchArgPath *dispatch_arg = arena_alloc(&driver.scratch_arena, sizeof(DispatchArgPath));
 
-            dispatch_arg->ws = ws;
+            dispatch_arg->ws   = ws;
             dispatch_arg->path = arg;
 
             threadpool_add_task(&driver.thread_pool, dispatch_add_source_file_to_workspace, dispatch_arg);
@@ -539,7 +539,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
 }
 
 static void dispatch_add_source_file_to_workspace(void *arg) {
-    DispatchArgPath *argument = (DispatchArgPath *) arg;
+    DispatchArgPath *argument = (DispatchArgPath *)arg;
 
     FileId id = file_intern(&argument->ws->file_interner, argument->path);
 

@@ -5,7 +5,6 @@
 #include "codegen/declarations/intrinsics/intrinsics.h"
 #include "codegen/types.h"
 #include "diagnostics/diagnostics.h"
-#include "workspace/flags.h"
 #include "driver/types.h"
 #include "files/types.h"
 #include "threadpool/threadpool.h"
@@ -13,6 +12,7 @@
 #include "utils/macros.h"
 #include "utils/types.h"
 #include "utils/wrappers.h"
+#include "workspace/flags.h"
 #include "workspace/types.h"
 
 #include <assert.h>

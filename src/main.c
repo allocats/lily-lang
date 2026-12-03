@@ -1,4 +1,3 @@
-#include "utils/macros.h"
 #define MEOWRENA_IMPL
 #include "meowrena/meowrena.h"
 #undef MEOWRENA_IMPL
@@ -44,12 +43,12 @@ i32 main(i32 argc, char **argv) {
     str8 __args_stack_allocation[32];
 
     const u32 arg_count = argc - 1;
-    str8 *args = arg_count <= 32 ? __args_stack_allocation : lily_alloc(sizeof(str8) * arg_count);
+    str8 *args          = arg_count <= 32 ? __args_stack_allocation : lily_alloc(sizeof(str8) * arg_count);
 
     for (i32 i = 1; i < argc; i += 1) {
         char *arg = argv[i];
 
-        args[i - 1] = (str8) {
+        args[i - 1] = (str8){
             .ptr = arg,
             .len = strlen(arg)
         };
