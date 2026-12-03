@@ -8,6 +8,7 @@ compile_commands.json
 *.ll
 *.txt
 
+main
 *.out
 *.o
 

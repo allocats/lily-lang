@@ -6,6 +6,7 @@
 #include "diagnostics/diagnostics.h"
 #include "driver/driver.h"
 #include "utils/types.h"
+#include "utils/wrappers.h"
 #include "workspace/workspace.h"
 
 #include <assert.h>
@@ -34,7 +35,26 @@ i32 main(i32 argc, char **argv) {
 
     driver_init(&driver, home_dir);
 
-    if (!driver_parse_flags(&driver, argc - 1, argv + 1)) {
+    /*
+     *
+     * Avoid `malloc()` call for small arrays
+     *
+     */
+    str8 __args_stack_allocation[32];
+
+    const u32 arg_count = argc - 1;
+    str8 *args          = arg_count <= 32 ? __args_stack_allocation : lily_alloc(sizeof(str8) * arg_count);
+
+    for (i32 i = 1; i < argc; i += 1) {
+        char *arg = argv[i];
+
+        args[i - 1] = (str8){
+            .ptr = arg,
+            .len = strlen(arg)
+        };
+    }
+
+    if (!workspace_parse_command_line_arguments(driver.default_workspace, args, arg_count)) {
         for (u8 i = 0; i < driver.local_diagnostic_engine_count; i += 1) {
             diagnostics_print(&driver.local_diagnostic_engines[i]);
         }
@@ -43,9 +63,17 @@ i32 main(i32 argc, char **argv) {
 
         driver_destroy(&driver);
 
+        if (__args_stack_allocation != args) {
+            lily_free(args);
+        }
+
         printf("\n%s%s%s:%s compiler %sfailed%s\n", ANSI_BOLD, ANSI_RED, argv[0], ANSI_RESET, ANSI_BOLD, ANSI_RESET);
 
         return 1;
+    }
+
+    if (__args_stack_allocation != args) {
+        lily_free(args);
     }
 
     /*

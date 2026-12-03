@@ -176,6 +176,13 @@ typedef struct {
 
     /*
      *
+     * Control flow body defer stack (used for `break` & `continue`)
+     *
+     */
+    DeferStack *control_flow_defer_stack;
+
+    /*
+     *
      * The current workspace
      *
      */

@@ -12,7 +12,6 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
-#include <stdlib.h>
 #include <string.h>
 
 extern Driver driver;

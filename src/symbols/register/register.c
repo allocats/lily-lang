@@ -109,6 +109,7 @@ static void register_symbol(Registrar *r, AstNode *node) {
         register_import(r, node);
     } break;
 
+    case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE:
     case AST_EXECUTE_DIRECTIVE:
     case AST_INCLUDE_DIRECTIVE:
     case AST_IMPORT_DIRECTIVE:

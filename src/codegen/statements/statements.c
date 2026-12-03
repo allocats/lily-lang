@@ -81,6 +81,10 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
         }
 
         case AST_BREAK_STMT: {
+            if (!defer_context_emit_stacks_until_stack(ctx, ctx->control_flow_defer_stack)) {
+                return BLOCK_ERROR;
+            }
+
             LLVMBuildBr(ctx->llvm_builder, ctx->control_flow_merge);
             defer_context_exit(ctx);
 
@@ -88,6 +92,10 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
         }
 
         case AST_CONTINUE_STMT: {
+            if (!defer_context_emit_stacks_until_stack(ctx, ctx->control_flow_defer_stack)) {
+                return BLOCK_ERROR;
+            }
+
             LLVMBuildBr(ctx->llvm_builder, ctx->control_flow_condition);
             defer_context_exit(ctx);
 
@@ -408,7 +416,13 @@ static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, body_block);
     ctx->current_block = body_block;
 
+    // Redundant defer stack for deferring inside of the loop for `continue` and `break`!
+    ctx->control_flow_defer_stack = defer_context_enter(ctx);
+
     BlockResult body_result = codegen_block(ctx, body_node);
+
+    // Every enter needs an exit;
+    defer_context_exit(ctx);
 
     if (body_result == BLOCK_ERROR) {
         return false;

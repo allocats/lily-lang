@@ -3,7 +3,7 @@
 
 #include "codegen/types.h"
 
-void defer_context_enter(CodegenCtx *ctx);
+DeferStack *defer_context_enter(CodegenCtx *ctx);
 void defer_context_exit(CodegenCtx *ctx);
 
 void defer_context_append(CodegenCtx *ctx, const AstNodeId id);

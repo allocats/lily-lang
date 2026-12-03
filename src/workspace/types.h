@@ -53,6 +53,11 @@ typedef enum {
     OS_WINDOWS,
 } TargetOS;
 
+typedef enum {
+    OPT_NONE,
+    OPT_RELEASE,
+} OptimisationLevel;
+
 /*
  *  ====================================
  *
@@ -64,10 +69,14 @@ typedef enum {
 typedef struct {
     u64 flags;
 
-    char *output_path;
-    char *build_directory;
+    OptimisationLevel optimisation_level;
 
     TargetOS target_os;
+
+    str8 build_directory;
+
+    str8 output_directory;
+    str8 output_name;
 } WorkspaceBuildOptions;
 
 /*
@@ -83,21 +92,19 @@ typedef struct {
 
     /*
      *
-     * The name of the workspace i.e.  "Lily Program <3"
-     *
-     * TODO: Need to expose the compiler an add functions to set this value
+     * The name of the workspace i.e. "Lily Program <3"
+     * This is set through create_workspace();
      * 
      */
     str8 name;
 
     /*
      *
-     * Pretty self explanatory, just set the target output architecture
-     *
-     * TODO: have this affect LLVM codegen
+     * Build options, these are going to be exposed by the compiler into the language
+     * allowing users to use compile time code execution to be a build system
      *
      */
-    TargetOS target_os;
+    WorkspaceBuildOptions options;
 
     /*
      *
@@ -156,7 +163,7 @@ typedef struct {
 
     /*
      *
-     * looks for `main` function, going to make a rule that 
+     * looks for `main` function, there is a rule that states 
      * `main` cannot contain arguments nor a return type
      *
      */
@@ -171,7 +178,7 @@ typedef struct {
     Timer backend_timer;
     Timer linker_timer;
 
-    u32 total_lines_of_code;
+    // u32 total_lines_of_code;
 } Workspace;
 
 #endif // !LILY_WORKSPACE_TYPES_H
