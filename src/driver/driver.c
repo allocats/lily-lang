@@ -3,10 +3,7 @@
 #include "codegen/types.h"
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/types.h"
-#include "driver/flags.h"
 #include "driver/types.h"
-#include "files/files.h"
-#include "ids.h"
 #include "string_interner/local/interner.h"
 #include "symbols/table/local/types.h"
 #include "threadpool/threadpool.h"
@@ -32,8 +29,6 @@
 static char standard_library_path[PATH_MAX] = {0};
 static char libc_library_path[PATH_MAX]     = {0};
 
-atomic_bool failed_to_intern_files = false;
-
 /*
  *
  * simply used for dispatching threads
@@ -44,13 +39,10 @@ typedef struct {
     str8 path;
 } DispatchFileArg;
 
-static void dispatch_file_intern_thread(void *argument);
 static void standard_library_list_init(Driver *driver);
 
 void driver_init(Driver *driver, const char *home) {
     assert(driver != null);
-
-    driver->flags = DRIVER_FLAG_NONE;
 
     /*
      *
@@ -157,8 +149,7 @@ void driver_init(Driver *driver, const char *home) {
     driver->workspace_count    = 0;
     driver->workspace_capacity = 8;
 
-    Workspace *default_ws = create_workspace(STR8_FROM_CSTR("Lily Program"));
-    UNUSED(default_ws);
+    driver->default_workspace = create_workspace(STR8_FROM_CSTR("Lily Program"));
 }
 
 void driver_destroy(Driver *driver) {
@@ -199,142 +190,6 @@ void driver_destroy(Driver *driver) {
     arena_destroy(&driver->scratch_arena);
 
     arena_destroy(&driver->standard_library_path_list.arena);
-}
-
-/*
- *
- * Command line flag parsing, interns files.
- *
- * TODO: think we make workspaces call this for their own options/flags
- *       first worksapce always should take in from the comppiler directly
- *       the first workspace is essentially the driver workspace that orchestrates
- *       the entire compilation. 
- * 
- */
-
-bool driver_parse_flags(Driver *driver, i32 argc, char **argv) {
-    bool result = true;
-
-    for (i32 i = 0; i < argc; i++) {
-        char *arg     = argv[i];
-        usize arg_len = strlen(arg);
-
-        if (arg_len < 2) {
-            diagnostic_add_generic(
-                &driver->global_diagnostic_engine,
-                DIAG_ERROR,
-                "invalid argument: %.*s",
-                arg_len,
-                arg
-            );
-            result = false;
-            continue;
-        }
-
-        if (arg[0] == '-') {
-            if (FLAG_CMP(arg, "-emit-llvm-ir")) {
-                driver->flags |= DRIVER_FLAG_EMIT_LLVM_IR;
-                continue;
-            }
-
-            if (FLAG_CMP(arg, "-verify-llvm-ir")) {
-                driver->flags |= DRIVER_FLAG_VERIFY_IR;
-                continue;
-            }
-
-            if (FLAG_CMP(arg, "-release")) {
-                driver->flags |= DRIVER_FLAG_RELEASE_MODE;
-                continue;
-            }
-
-            if (FLAG_CMP(arg, "-static")) {
-                driver->flags |= DRIVER_FLAG_STATIC_BUILD;
-                continue;
-            }
-        } else {
-            if (arg_len < 6) {
-                diagnostic_add_generic(
-                    &driver->global_diagnostic_engine,
-                    DIAG_ERROR,
-                    "invalid file: %.*s",
-                    arg_len,
-                    arg
-                );
-                result = false;
-                continue;
-            }
-
-            /*
-             * path.lily (len = 9)
-             * ^ 
-             * 
-             * ptr + len?
-             * path.lily
-             *          ^
-             *
-             * so then we do ptr + len - 1
-             * path.lily
-             *         ^
-             *
-             * subtract 4 from that, ptr + len - 5
-             * path.lily
-             *     ^
-             *
-             * then strncmp(ptr, ".lily", 5) :3
-             *
-             */
-
-            char *extension_ptr = arg + (arg_len - 5);
-
-            if (strncmp(extension_ptr, ".lily", 5) != 0) {
-                diagnostic_add_generic(
-                    &driver->global_diagnostic_engine,
-                    DIAG_ERROR,
-                    "%s is not a lily file",
-                    arg
-                );
-                result = false;
-                continue;
-            }
-
-            str8 path = {
-                .ptr = arg,
-                .len = arg_len
-            };
-
-            DispatchFileArg *dispatch_arg = arena_alloc(&driver->scratch_arena, sizeof(DispatchFileArg));
-
-            dispatch_arg->ws   = driver->workspaces[0];
-            dispatch_arg->path = path;
-
-            threadpool_add_task(&driver->thread_pool, dispatch_file_intern_thread, dispatch_arg);
-        }
-    }
-
-    threadpool_wait(&driver->thread_pool);
-
-    /*
-     *
-     * ensure that this is called after `threadpool_wait()`, #lifetimes moment
-     *
-     */
-    arena_reset(&driver->scratch_arena);
-
-    if (failed_to_intern_files) {
-        result = false;
-    }
-
-    return result;
-}
-
-static void dispatch_file_intern_thread(void *argument) {
-    DispatchFileArg *arg = (DispatchFileArg *)argument;
-
-    FileId id = file_intern(&arg->ws->file_interner, arg->path);
-
-    if (id == FILE_ID_NONE) {
-        atomic_store(&failed_to_intern_files, true);
-    }
 }
 
 /*

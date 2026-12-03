@@ -108,15 +108,6 @@ typedef struct {
 
     /*
      *
-     * Pretty self explanatory, just set the target output architecture
-     *
-     * TODO: have this affect LLVM codegen
-     *
-     */
-    TargetOS target_os;
-
-    /*
-     *
      * The string interner for AFTER parsing, once all files are parsed the thread local 
      * interners are merged into one single `GlobalStringInterner`
      *

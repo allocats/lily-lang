@@ -5,7 +5,7 @@
 #include "codegen/declarations/intrinsics/intrinsics.h"
 #include "codegen/types.h"
 #include "diagnostics/diagnostics.h"
-#include "driver/flags.h"
+#include "workspace/flags.h"
 #include "driver/types.h"
 #include "files/types.h"
 #include "threadpool/threadpool.h"
@@ -61,7 +61,14 @@ bool codegen(Workspace *ws) {
     // ==== .build directory ====
     char build_dir[PATH_MAX] = {0};
 
-    snprintf(build_dir, sizeof(build_dir), "./.build/workspace_%u/", ws->id);
+    snprintf(
+        build_dir,
+        sizeof(build_dir),
+        "%.*s/Workspace %u - %.*s/",
+        STR8_FMT(ws->options.build_directory),
+        ws->id,
+        STR8_FMT(ws->name)
+    );
 
     if (mkdir("./.build", 0700) != 0) {
         if (errno != EEXIST) {
@@ -278,9 +285,9 @@ static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_dir
 
     bool result = true;
 
-    ctx->is_release_mode = driver.flags & DRIVER_FLAG_RELEASE_MODE;
-    ctx->verify_llvm_ir  = driver.flags & DRIVER_FLAG_VERIFY_IR;
-    ctx->emit_llvm_ir    = driver.flags & DRIVER_FLAG_EMIT_LLVM_IR;
+    ctx->is_release_mode = ws->options.flags & WORKSPACE_FLAG_RELEASE_MODE;
+    ctx->verify_llvm_ir  = ws->options.flags & WORKSPACE_FLAG_VERIFY_IR;
+    ctx->emit_llvm_ir    = ws->options.flags & WORKSPACE_FLAG_EMIT_IR;
     ctx->build_directory = build_directory;
 
     ctx->declarations_block = null;

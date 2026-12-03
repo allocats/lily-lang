@@ -18,11 +18,11 @@ typedef struct {
 } StandardLibraryList;
 
 typedef struct {
-    u64 flags;
-
     Workspace **workspaces;
     u32 workspace_count;
     u32 workspace_capacity;
+
+    Workspace *default_workspace;
 
     LocalStringInterner *local_string_interners;
     u8 local_string_interner_count;

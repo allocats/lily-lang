@@ -13,6 +13,7 @@
 #include "parser/parser.h"
 #include "string_interner/global/interner.h"
 #include "string_interner/local/interner.h"
+#include "string_interner/local/types.h"
 #include "symbols/register/register.h"
 #include "symbols/resolve/merge/merge.h"
 #include "symbols/resolve/resolve.h"
@@ -27,6 +28,7 @@
 #include "utils/timer.h"
 #include "utils/types.h"
 #include "utils/wrappers.h"
+#include "workspace/flags.h"
 #include "workspace/types.h"
 
 #include <assert.h>
@@ -34,6 +36,8 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <string.h>
+#include <threads.h>
 
 extern Driver driver;
 
@@ -42,10 +46,21 @@ static void register_top_level_symbols_for_workspace(Workspace *ws);
 static void dispatch_top_level_symbol_registration(void *arg);
 static void standard_library_map_init(Workspace *ws);
 
+static void dispatch_add_source_file_to_workspace(void *arg);
+static void invalid_argument(const str8 arg);
+static void invalid_file(const str8 arg);
+
 typedef struct {
     Workspace *ws;
     File *file;
-} DispatchArg;
+} DispatchArgFile;
+
+typedef struct {
+    Workspace *ws;
+    str8 path;
+} DispatchArgPath;
+
+static atomic_bool failed_to_intern_file = false;
 
 /*
  *
@@ -60,8 +75,15 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
 
     ws->id             = id;
     ws->name           = name;
-    ws->target_os      = OS_LINUX;
     ws->entry_point_id = GLOBAL_SYMBOL_ID_NONE;
+
+    ws->options = (WorkspaceBuildOptions) {
+        .optimisation_level = OPT_NONE,
+        .target_os          = OS_LINUX,
+        .build_directory    = STR8_FROM_CSTR("./.build"),
+        .output_directory   = STR8_FROM_CSTR(""),
+        .output_name        = STR8_FROM_CSTR("main"),
+    };
 
     file_interner_init(&ws->file_interner);
 
@@ -290,7 +312,7 @@ static void register_top_level_symbols_for_workspace(Workspace *ws) {
     for (u32 i = 0; i < file_count; i += 1) {
         File *file = ws->file_interner.entries[i];
 
-        DispatchArg *arg = arena_alloc(&driver.scratch_arena, sizeof(DispatchArg));
+        DispatchArgFile *arg = arena_alloc(&driver.scratch_arena, sizeof(DispatchArgFile));
 
         arg->ws   = ws;
         arg->file = file;
@@ -304,7 +326,7 @@ static void register_top_level_symbols_for_workspace(Workspace *ws) {
 }
 
 static void dispatch_top_level_symbol_registration(void *arg) {
-    DispatchArg *dispatched_arg = (DispatchArg *)arg;
+    DispatchArgFile *dispatched_arg = (DispatchArgFile *)arg;
 
     if (dispatched_arg->file->stage == FILE_PARSED) {
         symbols_register_top_level(dispatched_arg->ws, dispatched_arg->file);
@@ -435,10 +457,111 @@ void set_workspace_target_os(Workspace *ws, const TargetOS os) {
 }
 
 void set_workspace_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count) {
-    // TODO
-    return;
+    workspace_parse_command_line_arguments(ws, args, arg_count);
 }
 
 void add_source_file_to_workspace(Workspace *ws, const str8 path) {
     file_intern(&ws->file_interner, path);
+}
+
+bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count) {
+    LocalStringInterner *interner = &driver.local_string_interners[0];
+
+    const StringId emit_ir_id   = local_string_intern_cstr(interner, "-emit-ir");
+    const StringId verify_ir_id = local_string_intern_cstr(interner, "-verify-ir");
+    const StringId release_id   = local_string_intern_cstr(interner, "-release");
+    const StringId static_id    = local_string_intern_cstr(interner, "-static");
+
+    bool result = true;
+
+    for (u32 i = 0; i < arg_count; i += 1) {
+        const str8 arg = args[i];
+        const StringId id = local_string_intern_str8(interner, arg);
+
+        if (arg.len < 2) {
+            invalid_argument(arg);
+            result = false;
+            continue;
+        }
+
+        if (arg.ptr[0] == '-') {
+            if (id == emit_ir_id) {
+                ws->options.flags |= WORKSPACE_FLAG_EMIT_IR;
+                continue;
+            } else if (id == verify_ir_id) {
+                ws->options.flags |= WORKSPACE_FLAG_VERIFY_IR;
+                continue;
+            } else if (id == release_id) {
+                ws->options.flags |= WORKSPACE_FLAG_RELEASE_MODE;
+                ws->options.optimisation_level = OPT_RELEASE;
+                continue;
+            } else if (id == static_id) {
+                ws->options.flags |= WORKSPACE_FLAG_STATIC_BUILD;
+                continue;
+            }
+
+            invalid_argument(arg);
+            result = false;
+            continue;
+        } else {
+            if (arg.len < 6) {
+                invalid_file(arg);
+                result = false;
+                continue;
+            }
+            
+            const char *extension_ptr = arg.ptr + (arg.len - 5);
+
+            if (strncmp(extension_ptr, ".lily", 5) != 0) {
+                invalid_file(arg);
+                result = false;
+                continue;
+            }
+
+            DispatchArgPath *dispatch_arg = arena_alloc(&driver.scratch_arena, sizeof(DispatchArgPath));
+
+            dispatch_arg->ws = ws;
+            dispatch_arg->path = arg;
+
+            threadpool_add_task(&driver.thread_pool, dispatch_add_source_file_to_workspace, dispatch_arg);
+        }
+    }
+
+    threadpool_wait(&driver.thread_pool);
+
+    arena_reset(&driver.scratch_arena);
+
+    if (failed_to_intern_file) {
+        result = false;
+    }
+
+    return result;
+}
+
+static void dispatch_add_source_file_to_workspace(void *arg) {
+    DispatchArgPath *argument = (DispatchArgPath *) arg;
+
+    FileId id = file_intern(&argument->ws->file_interner, argument->path);
+
+    if (id == FILE_ID_NONE) {
+        atomic_store(&failed_to_intern_file, true);
+    }
+}
+
+static void invalid_argument(const str8 arg) {
+    diagnostic_add_generic(
+        &driver.global_diagnostic_engine,
+        DIAG_ERROR,
+        "invalid argument '%.*s'",
+        STR8_FMT(arg)
+    );
+}
+
+static void invalid_file(const str8 arg) {
+    diagnostic_add_generic(
+        &driver.global_diagnostic_engine,
+        DIAG_ERROR,
+        "invalid lily file '%.*s'",
+        STR8_FMT(arg)
+    );
 }
