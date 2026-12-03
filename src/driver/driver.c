@@ -156,7 +156,6 @@ void driver_destroy(Driver *driver) {
     /*
      *
      * Just in case.
-     * TODO: maybe rather assert that the threadpool isn't busy?
      *
      */
     threadpool_wait(&driver->thread_pool);

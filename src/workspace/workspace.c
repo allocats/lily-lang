@@ -452,7 +452,7 @@ void set_workspace_output_name(Workspace *ws, const str8 name) {
     ws->options.output_name = name;
 }
 
-void set_workspace_optimisation_level(Workspace *ws, const WorkspaceOptimisationLevel level) {
+void set_workspace_optimisation_level(Workspace *ws, const OptimisationLevel level) {
     ws->options.optimisation_level = level;
 }
 

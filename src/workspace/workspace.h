@@ -20,7 +20,7 @@ Workspace *create_workspace(str8 name);
 void set_workspace_build_directory(Workspace *ws, const str8 path);
 void set_workspace_output_directory(Workspace *ws, const str8 path);
 void set_workspace_output_name(Workspace *ws, const str8 name);
-void set_workspace_optimisation_level(Workspace *ws, const WorkspaceOptimisationLevel level);
+void set_workspace_optimisation_level(Workspace *ws, const OptimisationLevel level);
 void set_workspace_target_os(Workspace *ws, const TargetOS os);
 void set_workspace_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count);
 void add_source_file_to_workspace(Workspace *ws, const str8 path);
