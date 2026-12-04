@@ -5,6 +5,9 @@
 #include "diagnostics/types.h"
 #include "driver/types.h"
 #include "ids.h"
+#include "interpreter/interpreter.h"
+#include "interpreter/types.h"
+#include "interpreter/value/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/types.h"
@@ -37,6 +40,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
 static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_member_access(Resolver *r, AstNode *node, TypeId expected_type);
+static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected_type);
 
 // ====================== Binary Operations =========================
@@ -83,7 +87,7 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
         return resolve_member_access(r, node, expected_type);
 
     case AST_INDEX:
-        UNREACHABLE("Index not yet supported");
+        return resolve_index(r, node, expected_type);
 
     case AST_STRUCT_LITERAL:
         return resolve_struct_literal(r, node, expected_type);
@@ -634,6 +638,96 @@ static TypeId resolve_member_access(Resolver *r, AstNode *node, TypeId expected_
     node->resolved_type_id   = type;
 
     return type;
+}
+
+static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
+    AstNode *identifier_node = &r->file->ast.nodes[node->as.index.identifier];
+
+    TypeId identifier_type = resolve_expression(r, identifier_node, TYPE_ID_NONE);
+
+    if (identifier_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    bool type_is_array = type_is_kind(r->type_table, identifier_type, TYPE_ARRAY);
+    bool type_is_slice = type_is_kind(r->type_table, identifier_type, TYPE_SLICE);
+
+    if (!type_is_array && !type_is_slice) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            identifier_node->tokens,
+            "invalid index on type",
+            "only slices and arrays can be indexed"
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    Type *type             = &r->type_table->entries[identifier_type];
+    TypeId element_type_id = TYPE_ID_NONE;
+
+    if (type_is_array) {
+        element_type_id = type->as.array_type.element_id;
+    } else {
+        element_type_id = type->as.slice_type.element_id;
+    }
+
+    if (expected_type != TYPE_ID_NONE) {
+        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, element_type_id)) {
+            resolver_mismatched_types(r, identifier_node, expected_type, identifier_type);
+            return TYPE_ID_NONE;
+        }
+    }
+
+    AstNode *index_expr_node = &r->file->ast.nodes[node->as.index.index_expr];
+
+    TypeId index_expr_type = resolve_expression(r, index_expr_node, r->builtin_types.type_usize);
+
+    if (index_expr_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (!type_is_unsigned_int(r->builtin_types, index_expr_type)) {
+        resolver_expected_unsigned_int(r, index_expr_node, index_expr_type);
+    }
+
+    Interpreter interpreter = {
+        .workspace = r->ws,
+        .file      = r->file,
+    };
+
+    CompileTimeValue comptime_value = interpreter_eval_node(&interpreter, node->as.index.index_expr);
+
+    if (comptime_value.kind == COMPILE_TIME_INTEGER) {
+        if (type_is_array) {
+            if ((u64)comptime_value.as.integer >= type->as.array_type.size) {
+                str8 help = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
+
+                snprintf(
+                    help.ptr,
+                    help.len,
+                    "index '%lu' is out of bounds 0 ..< %lu",
+                    comptime_value.as.integer,
+                    type->as.array_type.size
+                );
+
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    index_expr_node->tokens,
+                    "array index is out of bounds",
+                    help.ptr
+                );
+
+                return TYPE_ID_NONE;
+            }
+        }
+    }
+
+    return element_type_id;
 }
 
 static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected_type) {

@@ -4,6 +4,9 @@
 #include "diagnostics/types.h"
 #include "driver/types.h"
 #include "ids.h"
+#include "interpreter/interpreter.h"
+#include "interpreter/types.h"
+#include "interpreter/value/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/expressions.h"
@@ -24,6 +27,7 @@ extern Driver driver;
 static TypeId resolve_base_type(Resolver *r, AstNodeId id);
 static TypeId resolve_pointer_type(Resolver *r, AstNodeId id);
 static TypeId resolve_slice_type(Resolver *r, AstNodeId id);
+static TypeId resolve_array_type(Resolver *r, AstTypeArray type);
 
 TypeId resolve_type_expression(Resolver *r, AstNodeId expr_id) {
     if (expr_id == AST_NODE_ID_NONE) {
@@ -44,6 +48,9 @@ TypeId resolve_type_expression(Resolver *r, AstNodeId expr_id) {
 
     case AST_TYPE_SLICE:
         return resolve_slice_type(r, node->as.slice_type.element);
+
+    case AST_TYPE_ARRAY:
+        return resolve_array_type(r, node->as.array_type);
 
         // case AST_TYPE_FUNCTION:
         //     return resolve_function_type(r, node.as.function_type);
@@ -256,4 +263,62 @@ static TypeId resolve_slice_type(Resolver *r, AstNodeId id) {
     }
 
     return type_table_intern_slice(r->type_table, element);
+}
+
+static TypeId resolve_array_type(Resolver *r, AstTypeArray type) {
+    TypeId element = resolve_type_expression(r, type.element);
+
+    if (element == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    AstNode *size_expr_node = &r->file->ast.nodes[type.size_expr];
+
+    Interpreter interpreter = {
+        .workspace = r->ws,
+        .file      = r->file
+    };
+
+    CompileTimeValue value = interpreter_eval_node(&interpreter, type.size_expr);
+
+    if (value.kind == COMPILE_TIME_ERROR) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            size_expr_node->tokens,
+            "array size must be a compile time constant",
+            "make this expression evaluable at compile time (constants)"
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    if (value.kind != COMPILE_TIME_INTEGER) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            size_expr_node->tokens,
+            "array size must be an integer",
+            "make this expression evaluate to an integer"
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    if (value.as.integer <= 0) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            size_expr_node->tokens,
+            "array size must be greater than zero",
+            "make this expression greater than 0"
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    return type_table_intern_array(r->type_table, element, value.as.integer);
 }

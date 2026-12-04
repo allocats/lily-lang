@@ -145,6 +145,9 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
     case TYPE_BASE:
         return ctx->type_map[id] = base_type_to_llvm_type(id);
 
+    case TYPE_ARRAY:
+        return ctx->type_map[id] = LLVMArrayType2(type_to_llvm_type(type->as.array_type.element_id), type->as.array_type.size);
+
     case TYPE_POINTER:
         return ctx->type_map[id] = LLVMPointerType(type_to_llvm_type(type->as.pointer_type.pointee_id), 0);
 

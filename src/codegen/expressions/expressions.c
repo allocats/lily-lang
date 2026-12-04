@@ -33,6 +33,9 @@ static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node);
 // =========== Intrinsic Calls =============
 static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node);
 
+// =========== Indexing =============
+static LLVMValueRef codegen_index(CodegenCtx *ctx, const AstNode *node);
+
 // =========== Literals =============
 static LLVMValueRef codegen_literal(CodegenCtx *ctx, const AstNode *node);
 static LLVMValueRef codegen_string_literal(CodegenCtx *ctx, const StringId id);
@@ -76,6 +79,9 @@ LLVMValueRef codegen_expression(CodegenCtx *ctx, const AstNode *node) {
 
     case AST_FUNCTION_CALL:
         return codegen_function_call(ctx, node);
+
+    case AST_INDEX:
+        return codegen_index(ctx, node);
 
     case AST_MEMBER_ACCESS:
         return codegen_member_access(ctx, node);
@@ -148,6 +154,36 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node) {
         LLVMTypeRef type = type_to_llvm_type(type_id);
 
         return LLVMBuildStructGEP2(ctx->llvm_builder, type, address, field->as.field_symbol.index, "");
+    }
+
+    case AST_INDEX: {
+        const AstNode *object_node = &ctx->file->ast.nodes[node->as.index.identifier];
+        const AstNode *index_node  = &ctx->file->ast.nodes[node->as.index.index_expr];
+
+        LLVMValueRef address = codegen_lvalue(ctx, object_node);
+
+        if (!address) {
+            return null;
+        }
+
+        LLVMTypeRef type = type_to_llvm_type(object_node->resolved_type_id);
+
+        if (!type) {
+            return null;
+        }
+
+        LLVMValueRef index = codegen_expression(ctx, index_node);
+
+        if (!index) {
+            return null;
+        }
+
+        LLVMValueRef indices[2] = {
+            LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), 0, 0),
+            index
+        };
+
+        return LLVMBuildInBoundsGEP2(ctx->llvm_builder, type, address, indices, 2, "");
     }
 
     default:
@@ -390,6 +426,32 @@ static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node)
     }
 
     return call;
+}
+
+/* 
+ *
+ * ===========================================
+ *
+ *                 Indexing
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMValueRef codegen_index(CodegenCtx *ctx, const AstNode *node) {
+    LLVMValueRef address = codegen_lvalue(ctx, node);
+
+    if (!address) {
+        return null;
+    }
+
+    LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
+
+    if (!type) {
+        return null;
+    }
+
+    return LLVMBuildLoad2(ctx->llvm_builder, type, address, "");
 }
 
 /* 

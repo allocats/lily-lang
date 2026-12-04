@@ -225,6 +225,65 @@ TypeId type_table_intern_slice(TypeTable *table, TypeId element_type_id) {
     return id;
 }
 
+TypeId type_table_intern_array(TypeTable *table, TypeId element_type_id, u64 size) {
+    assert(table != null);
+    assert(element_type_id != TYPE_ID_NONE);
+
+    if (UNLIKELY(table->structural_count >= table->structural_resize_threshold_as_u32)) {
+        resize_structural_buckets(table);
+    }
+
+    u32 hash  = hash_u32_with_base(hash_u32_with_base(hash_u32(TYPE_ARRAY), element_type_id), size);
+    u32 mask  = table->structural_capacity - 1;
+    u32 index = hash & mask;
+
+    while (table->structural_buckets[index].id != TYPE_ID_NONE) {
+        TypeBucket bucket = table->structural_buckets[index];
+
+        if (bucket.hash == hash) {
+            Type entry = table->entries[bucket.id];
+
+            if (
+                entry.kind == TYPE_ARRAY &&
+                entry.as.array_type.element_id == element_type_id &&
+                entry.as.array_type.size == size
+            ) {
+                return bucket.id;
+            }
+        }
+
+        index = (index + 1) & mask;
+    }
+
+    if (UNLIKELY(table->entry_count >= table->entry_resize_threshold_as_u32)) {
+        resize_entries(table);
+    }
+
+    TypeId id = table->entry_count++;
+
+    table->structural_buckets[index].id   = id;
+    table->structural_buckets[index].hash = hash;
+
+    table->structural_count += 1;
+
+    Type *type = &table->entries[id];
+
+    type->hash = hash;
+    type->kind = TYPE_ARRAY;
+
+    type->symbol_id = GLOBAL_SYMBOL_ID_NONE;
+
+    Type *element_type = &table->entries[element_type_id];
+
+    type->alignment = element_type->alignment;
+    type->size      = element_type->size * size;
+
+    type->as.array_type.element_id = element_type_id;
+    type->as.array_type.size       = size;
+
+    return id;
+}
+
 /*
  *
  * Lookups
@@ -296,6 +355,35 @@ TypeId type_table_lookup_slice(TypeTable *table, TypeId element_type_id) {
             Type entry = table->entries[bucket.id];
 
             if (entry.kind == TYPE_SLICE && entry.as.slice_type.element_id == element_type_id) {
+                return bucket.id;
+            }
+        }
+
+        index = (index + 1) & mask;
+    }
+
+    return TYPE_ID_NONE;
+}
+
+TypeId type_table_lookup_array(TypeTable *table, TypeId element_type_id, u64 size) {
+    assert(table != null);
+    assert(element_type_id != TYPE_ID_NONE);
+
+    u32 hash  = hash_u32_with_base(hash_u32_with_base(hash_u32(TYPE_ARRAY), element_type_id), size);
+    u32 mask  = table->structural_capacity - 1;
+    u32 index = hash & mask;
+
+    while (table->structural_buckets[index].id != TYPE_ID_NONE) {
+        TypeBucket bucket = table->structural_buckets[index];
+
+        if (bucket.hash == hash) {
+            Type entry = table->entries[bucket.id];
+
+            if (
+                entry.kind == TYPE_ARRAY &&
+                entry.as.array_type.element_id == element_type_id &&
+                entry.as.array_type.size == size
+            ) {
                 return bucket.id;
             }
         }
