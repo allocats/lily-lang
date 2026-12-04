@@ -160,7 +160,26 @@ void resolver_cannot_reassign_constant(Resolver *r, AstNode *node, StringId name
         DIAG_ERROR,
         node->tokens,
         msg.ptr,
-        "only constant pointers can be reassigned"
+        // "only constant pointers can be reassigned"
+        "constants cannot be reassigned"
+    );
+}
+
+void resolver_cannot_address_constant(Resolver *r, AstNode *node, StringId name_id) {
+    DiagnosticEngine *engine = &driver.global_diagnostic_engine;
+
+    str8 msg  = DIAGNOSTIC_ALLOC_MSG(engine);
+    str8 name = r->interner->entries[name_id].str;
+
+    snprintf(msg.ptr, msg.len, "cannot take the address of constant '%.*s'", STR8_FMT(name));
+
+    diagnostic_add_token_span(
+        engine,
+        r->file,
+        DIAG_ERROR,
+        node->tokens,
+        msg.ptr,
+        "constants have no runtime storage"
     );
 }
 
@@ -414,5 +433,23 @@ void resolver_type_is_not_comparable(Resolver *r, AstNode *node, TypeId found) {
         node->tokens,
         msg.ptr,
         "only base types, pointers, and enums maybe be used in comparisons"
+    );
+}
+
+void resolver_initializer_is_not_constant(Resolver *r, AstNode *node, StringId name_id) {
+    DiagnosticEngine *engine = &driver.global_diagnostic_engine;
+
+    str8 msg  = DIAGNOSTIC_ALLOC_MSG(engine);
+    str8 name = r->interner->entries[name_id].str;
+
+    snprintf(msg.ptr, msg.len, "initializer of constant '%.*s' is not compile time constant", STR8_FMT(name));
+
+    diagnostic_add_token_span(
+        engine,
+        r->file,
+        DIAG_ERROR,
+        node->tokens,
+        msg.ptr,
+        "constants have no runtime storage and must be evaluable at compile time"
     );
 }

@@ -230,6 +230,13 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
 
     switch (node->as.unary_op.op) {
     case TOK_AMP: {
+        const Symbol *symbol = &r->symbol_table->symbols[operand_node->resolved_symbol_id];
+
+        if (symbol->flags & AST_FLAG_CONSTANT) {
+            resolver_cannot_address_constant(r, operand_node, symbol->name_id);
+            return TYPE_ID_NONE;
+        }
+
         if (!is_expression_addressable(r, operand_node)) {
             resolver_cannot_reference_rvalue(r, operand_node);
             return TYPE_ID_NONE;
@@ -1593,9 +1600,9 @@ static bool is_expression_assignable(Resolver *r, AstNode *node, bool *emitted_c
         }
 
         if (symbol->flags & AST_FLAG_CONSTANT) {
-            if (type_is_kind(r->type_table, node->resolved_type_id, TYPE_POINTER)) {
-                return true;
-            }
+            // if (type_is_kind(r->type_table, node->resolved_type_id, TYPE_POINTER)) {
+            //     return true;
+            // }
 
             resolver_cannot_reassign_constant(r, node, symbol->name_id);
 
@@ -1617,9 +1624,9 @@ static bool is_expression_assignable(Resolver *r, AstNode *node, bool *emitted_c
         switch (symbol->kind) {
         case SYMBOL_VARIABLE: {
             if (symbol->flags & AST_FLAG_CONSTANT) {
-                if (type_is_kind(r->type_table, node->resolved_type_id, TYPE_POINTER)) {
-                    return true;
-                }
+                // if (type_is_kind(r->type_table, node->resolved_type_id, TYPE_POINTER)) {
+                //     return true;
+                // }
 
                 resolver_cannot_reassign_constant(r, node, symbol->name_id);
 

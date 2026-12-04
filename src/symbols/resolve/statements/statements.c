@@ -4,6 +4,9 @@
 #include "diagnostics/diagnostics.h"
 #include "driver/types.h"
 #include "ids.h"
+#include "interpreter/interpreter.h"
+#include "interpreter/types.h"
+#include "interpreter/value/types.h"
 #include "resolver_stack/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
@@ -120,6 +123,25 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
 
         symbol->state = RESOLVE_ERROR;
         return false;
+    }
+
+    if (symbol->flags & AST_FLAG_CONSTANT) {
+        assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
+
+        Interpreter interpreter = {
+            .file      = r->file,
+            .workspace = r->ws,
+        };
+
+        CompileTimeValue value = interpreter_eval_node(&interpreter, node->as.variable_decl.init_expr);
+
+        if (value.kind == COMPILE_TIME_ERROR) {
+            resolver_initializer_is_not_constant(r, node, global_string_id);
+
+            symbol->state = RESOLVE_ERROR;
+
+            return false;
+        }
     }
 
     symbol->state = RESOLVE_RESOLVED;

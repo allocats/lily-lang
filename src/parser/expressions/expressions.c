@@ -1016,7 +1016,7 @@ static AstNodeId make_binary_node(Parser *p, u32 starting_token_index, TokenKind
     node->as.binary_op.rhs = rhs;
 
     node->tokens.start = starting_token_index;
-    node->tokens.end   = p->cursor - 1;
+    node->tokens.end   = p->cursor;
 
     return id;
 }

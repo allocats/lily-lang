@@ -5,6 +5,9 @@
 #include "diagnostics/types.h"
 #include "driver/types.h"
 #include "ids.h"
+#include "interpreter/interpreter.h"
+#include "interpreter/types.h"
+#include "interpreter/value/types.h"
 #include "resolver_stack/stack.h"
 #include "resolver_stack/types.h"
 #include "string_interner/global/interner.h"
@@ -959,6 +962,25 @@ static bool resolve_variable(Resolver *r, SymbolId id) {
         symbol->state = RESOLVE_ERROR;
 
         result = false;
+    }
+
+    if (symbol->flags & AST_FLAG_CONSTANT) {
+        assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
+
+        Interpreter interpreter = {
+            .file      = r->file,
+            .workspace = r->ws,
+        };
+
+        CompileTimeValue value = interpreter_eval_node(&interpreter, node->as.variable_decl.init_expr);
+
+        if (value.kind == COMPILE_TIME_ERROR) {
+            resolver_initializer_is_not_constant(r, node, symbol->name_id);
+
+            symbol->state = RESOLVE_ERROR;
+
+            return false;
+        }
     }
 
     symbol->as.variable_symbol.type_id = node->resolved_type_id;

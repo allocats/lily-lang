@@ -184,5 +184,16 @@ AstNodeId parse_variable_declaration(Parser *p) {
 
     p->file->ast.total_declaration_count += 1;
 
+    if (node->flags & AST_FLAG_CONSTANT && node->as.variable_decl.init_expr == AST_NODE_ID_NONE) {
+        diagnostic_add_token_span(
+            thread_context.diagnostic_engine,
+            p->file,
+            DIAG_ERROR,
+            node->tokens,
+            "constant declarations must have an initializer",
+            "add an intializer to this declaration"
+        );
+    }
+
     return id;
 }

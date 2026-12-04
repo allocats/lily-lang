@@ -61,7 +61,7 @@ a: i32 = 0;
 a := 0;
 ```
 
-Making a variable constant can be done in two ways, either through the **const** keyword or through the `:` operator. An intialiser must be present for a constant declaration, furthermore constants cannot be mutated or reassigned.
+Constants exist in lily, and they are **compile time** constants, meaning that their value must be known at compile time. Making a variable constant can be done in two ways, either through the *const* keyword or through the `:` operator. An intialiser must be present for a constant declaration, furthermore constants cannot be mutated or reassigned.
 
 ```
 a : i32 : 0;

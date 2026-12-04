@@ -13,7 +13,7 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
 
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
-    LLVMValueRef value = null;
+    LLVMValueRef value = LLVMConstNull(type);
 
     if (node->as.variable_decl.init_expr != AST_NODE_ID_NONE) {
         const AstNodeId value_id  = node->as.variable_decl.init_expr;

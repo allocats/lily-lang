@@ -1,10 +1,14 @@
 #include "interpreter/interpreter.h"
 #include "ast/kinds.h"
 #include "ast/types.h"
+#include "diagnostics/diagnostics.h"
+#include "driver/types.h"
 #include "interpreter/types.h"
 #include "interpreter/value/types.h"
 #include "tokens/kinds.h"
 #include "utils/macros.h"
+
+extern Driver driver;
 
 // ===== Eval Functions =====
 CompileTimeValue eval_literal(Interpreter *interpreter, AstNode *node);
@@ -139,10 +143,36 @@ CompileTimeValue eval_binary_op(Interpreter *interpreter, AstNode *node) {
 
     case TOK_SLASH: {
         if (lhs.kind == COMPILE_TIME_INTEGER && rhs.kind == COMPILE_TIME_INTEGER) {
+            if (rhs.as.integer == 0) {
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    interpreter->file,
+                    DIAG_ERROR,
+                    node->tokens,
+                    "division by zero",
+                    "this is illegal"
+                );
+
+                return MAKE_ERROR();
+            }
+
             return MAKE_VALUE(COMPILE_TIME_INTEGER, lhs.as.integer / rhs.as.integer);
         }
 
         if (lhs.kind == COMPILE_TIME_FLOATING && rhs.kind == COMPILE_TIME_FLOATING) {
+            if (rhs.as.floating == 0.0) {
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    interpreter->file,
+                    DIAG_ERROR,
+                    node->tokens,
+                    "division by zero",
+                    "this is illegal"
+                );
+
+                return MAKE_ERROR();
+            }
+
             return MAKE_VALUE(COMPILE_TIME_FLOATING, lhs.as.floating / rhs.as.floating);
         }
 
