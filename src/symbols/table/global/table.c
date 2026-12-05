@@ -1,6 +1,7 @@
 #include "symbols/table/global/table.h"
 #include "driver/types.h"
 #include "ids.h"
+#include "interpreter/interpreter.h"
 #include "string_interner/global/interner.h"
 #include "symbols/symbol/types.h"
 #include "symbols/table/common_types.h"
@@ -50,7 +51,7 @@ void global_symbol_table_init(GlobalSymbolTable *table) {
     table->scope_count    = 1; // ScopeId 0 is reserved for the compiler
     table->scope_capacity = scope_count;
 
-    table->symbols         = lily_alloc(symbol_array_size);
+    table->symbols         = lily_aligned_alloc(alignof(Symbol), symbol_array_size);
     table->symbol_count    = 0;
     table->symbol_capacity = symbol_count;
 
@@ -175,7 +176,7 @@ SymbolId global_symbol_table_create_symbol(GlobalSymbolTable *table) {
         u64 old_size = table->symbol_capacity * sizeof(Symbol);
         u64 new_size = old_size * 2;
 
-        table->symbols = lily_realloc(table->symbols, new_size);
+        table->symbols = lily_aligned_realloc(table->symbols, alignof(Symbol), old_size, new_size);
         table->symbol_capacity *= 2;
     }
 

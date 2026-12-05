@@ -648,13 +648,16 @@ bool resolve_function_signature(Resolver *r, SymbolId id) {
 
         Symbol *parameter_symbol = resolver_get_symbol(r, parameter_symbol_id);
 
+        symbol = resolver_get_symbol(r, id);
+
         parameter_symbol->kind        = SYMBOL_PARAMETER;
         parameter_symbol->state       = RESOLVE_RESOLVED;
         parameter_symbol->file_id     = r->file->id;
         parameter_symbol->ast_node_id = parameter_id;
         parameter_symbol->flags       = parameter_node->flags;
 
-        parameter_symbol->as.parameter_symbol.type_id = parameter_type_id;
+        parameter_symbol->as.parameter_symbol.type_id     = parameter_type_id;
+        parameter_symbol->as.parameter_symbol.local_index = symbol->as.function_symbol.local_count++;
 
         /*
          *
@@ -663,8 +666,6 @@ bool resolve_function_signature(Resolver *r, SymbolId id) {
          */
         parameter_node->resolved_type_id   = parameter_type_id;
         parameter_node->resolved_symbol_id = parameter_symbol_id;
-
-        symbol = resolver_get_symbol(r, id);
 
         symbol->as.function_symbol.parameters[i] = parameter_symbol_id;
     }
@@ -971,22 +972,24 @@ static bool resolve_variable(Resolver *r, SymbolId id) {
 
         CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, init_expr_id);
 
+        r->ws->interpreter.map[id] = value;
+
         if (value.kind == COMPILE_TIME_ERROR) {
             resolver_initializer_is_not_constant(r, node, symbol->name_id);
 
             symbol->state = RESOLVE_ERROR;
 
-            return false;
+            result = false;
         }
 
-        AstNodeId value_id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, init_expr_id);
+        if (result) {
+            AstNodeId value_id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, init_expr_id);
 
-        if (value_id == AST_NODE_ID_NONE) {
-            printf("Failed to make value!\n");
-
-            result = false;
-        } else {
-            node->as.variable_decl.init_expr = value_id;
+            if (value_id == AST_NODE_ID_NONE) {
+                result = false;
+            } else {
+                node->as.variable_decl.init_expr = value_id;
+            }
         }
     }
 

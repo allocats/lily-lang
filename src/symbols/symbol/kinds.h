@@ -60,11 +60,15 @@ typedef struct {
 
 typedef struct {
     TypeId type_id;
+
+    u32 local_index;
 } SymbolParameter;
 
 typedef struct {
     SymbolId *parameters;
     u32 parameter_count;
+
+    u32 local_count;
 
     /*
      * The function scope, includes parameters and body
@@ -150,7 +154,7 @@ typedef struct {
 typedef struct {
     TypeId type_id;
 
-    // Maybe store values here for const eval?
+    u32 local_index;
 } SymbolVariable;
 
 #endif // !LILY_SYMBOLS_SYMBOL_KINDS_H

@@ -155,6 +155,7 @@ static void register_function(Registrar *r, AstNode *node) {
         symbol->as.function_symbol.signature_state = RESOLVE_UNRESOLVED;
         symbol->as.function_symbol.parameter_count = node->as.func_decl.parameters.count;
         symbol->as.function_symbol.parameters      = null;
+        symbol->as.function_symbol.local_count     = 0;
 
         node->resolved_symbol_id = id;
     }

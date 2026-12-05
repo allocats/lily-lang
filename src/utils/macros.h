@@ -3,6 +3,10 @@
 
 #include <stdio.h>
 
+#define KB(n) ((n) * 1024)
+#define MB(n) ((n) * 1024 * 1024)
+#define GB(n) ((n) * 1024 * 1024 * 1024)
+
 #define NEXT_POWER_OF_TWO(x) ((x) == 1 ? 1 : 1 << (64 - __builtin_clzl((x) - 1)))
 
 #define LIKELY(x) __builtin_expect(!!(x), 1)

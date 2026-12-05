@@ -5,24 +5,35 @@
 #include "utils/types.h"
 #include <assert.h>
 
-#define COMPILE_TIME_VALUE_KINDS(X) \
-    X(COMPILE_TIME_ERROR)           \
-    X(COMPILE_TIME_INTEGER)         \
-    X(COMPILE_TIME_FLOATING)        \
-    X(COMPILE_TIME_BOOLEAN)         \
-    X(COMPILE_TIME_STRING)          \
-    X(COMPILE_TIME_CHARACTER)       \
-    X(COMPILE_TIME_POINTER)
-
 typedef enum {
-    COMPILE_TIME_VALUE_KINDS(GENERATE_ENUM)
+    COMPILE_TIME_ERROR,
+    COMPILE_TIME_VOID,
+    COMPILE_TIME_INTEGER,
+    COMPILE_TIME_FLOATING,
+    COMPILE_TIME_BOOLEAN,
+    COMPILE_TIME_STRING,
+    COMPILE_TIME_CHARACTER,
+    COMPILE_TIME_POINTER,
 } CompileTimeValueKind;
 
-static const char *COMPILE_TIME_VALUE_KIND_STRINGS[] = {
-    COMPILE_TIME_VALUE_KINDS(GENERATE_STRING)
-};
+typedef enum {
+    CT_POINTER_NULL,
+    CT_POINTER_HOST,
+    CT_POINTER_SLOT,
+    CT_POINTER_STACK,
+    CT_POINTER_WORKSPACE,
+} CompileTimePointerKind;
 
-#undef COMPILE_TIME_VALUE_KINDS
+typedef struct {
+    CompileTimePointerKind kind;
+
+    union {
+        SymbolId slot;
+        void *host;
+        u32 stack;
+        WorkspaceId workspace;
+    } as;
+} CompileTimePointer;
 
 typedef struct {
     CompileTimeValueKind kind;
@@ -33,7 +44,7 @@ typedef struct {
         bool boolean;
         StringId string; // maybe str8 instead
         char character;
-        SymbolId pointer; // lifetimeless ID to where it belongs! or maybe make an allocations table qwq
+        CompileTimePointer pointer;
     } as;
 } CompileTimeValue;
 

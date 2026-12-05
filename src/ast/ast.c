@@ -7,7 +7,6 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
-#include <string.h>
 
 static constexpr u32 init_cap = 64;
 
@@ -54,11 +53,7 @@ AstNodeId ast_alloc_node(Ast *ast) {
         u64 old_size = sizeof(AstNode) * ast->capacity;
         u64 new_size = old_size * 2;
 
-        AstNode *new_nodes = lily_aligned_alloc(alignof(AstNode), new_size);
-        memcpy(new_nodes, ast->nodes, old_size);
-        lily_free(ast->nodes);
-
-        ast->nodes = new_nodes;
+        ast->nodes = lily_aligned_realloc(ast->nodes, alignof(AstNode), old_size, new_size);
         ast->capacity *= 2;
 
         debug_log("Reallocated nodes from %lu to %lu bytes", old_size, new_size);

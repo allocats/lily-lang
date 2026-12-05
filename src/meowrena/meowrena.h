@@ -268,7 +268,7 @@ static ArenaBlock *__arena_new_block(Arena *arena, u64 size) {
 
     debug_log("Requesting %zu bytes: %p", total_size, arena);
 
-    ArenaBlock *block = (ArenaBlock *)aligned_alloc(arena->byte_alignment, total_size);
+    ArenaBlock *block = (ArenaBlock *)aligned_alloc(alignof(ArenaBlock), total_size);
     assert(block != null && "aligned_alloc() failed! Buy more ram silly :3!\n");
 
     debug_log("Allocated %lu bytes for arena: %p", total_size, arena);

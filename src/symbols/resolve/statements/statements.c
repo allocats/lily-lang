@@ -34,8 +34,6 @@ extern Driver driver;
 bool resolve_variable_declaration(Resolver *r, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
 
-    AstNodeId id = node->id;
-
     StringId global_string_id = node->as.variable_decl.name;
 
     if (node->as.variable_decl.name_converted_to_global == false) {
@@ -54,7 +52,7 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
 
     symbol_id = global_scope_intern(r->symbol_table, r->scope_id, global_string_id);
 
-    Symbol *symbol = &r->symbol_table->symbols[symbol_id];
+    Symbol *symbol = resolver_get_symbol(r, symbol_id);
 
     symbol->kind        = SYMBOL_VARIABLE;
     symbol->state       = RESOLVE_RESOLVING;
@@ -63,6 +61,12 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
     symbol->ast_node_id = node->id;
 
     node->resolved_symbol_id = symbol_id;
+
+    Symbol *function_symbol = resolver_get_symbol(r, r->current_symbol_id);
+
+    symbol = resolver_get_symbol(r, symbol_id);
+
+    symbol->as.variable_symbol.local_index = function_symbol->as.function_symbol.local_count++;
 
     if (node->as.variable_decl.type_expr != AST_NODE_ID_NONE) {
         TypeId type_id = resolve_type_expression(r, node->as.variable_decl.type_expr);
@@ -145,8 +149,6 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
         AstNodeId value_id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, init_expr_id);
 
         if (value_id == AST_NODE_ID_NONE) {
-            printf("Failed to make value!\n");
-
             return false;
         } else {
             node->as.variable_decl.init_expr = value_id;

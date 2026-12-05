@@ -7,7 +7,7 @@
 #include "files/files.h"
 #include "files/types.h"
 #include "ids.h"
-#include "interpreter/types.h"
+#include "interpreter/interpreter.h"
 #include "lexer/lexer.h"
 #include "linker/linker.h"
 #include "parser/directives/directives.h"
@@ -86,13 +86,6 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
         .output_name        = STR8_FROM_CSTR("main"),
     };
 
-    ws->interpreter = (Interpreter){
-        .workspace_id = id,
-        .file         = null,
-        .map          = null,
-        .map_capacity = 0
-    };
-
     file_interner_init(&ws->file_interner);
 
     /*
@@ -128,9 +121,7 @@ void workspace_destroy(Workspace *ws) {
 
     lily_free(ws->object_paths);
 
-    if (ws->interpreter.map_capacity != 0 && ws->interpreter.map != null) {
-        lily_free(ws->interpreter.map);
-    }
+    interpreter_destroy(&ws->interpreter);
 }
 
 /*
@@ -218,6 +209,9 @@ void compile_workspace(Workspace *ws) {
 
     // register builtin types
     global_symbol_table_register_builtins(&ws->global_symbol_table, &ws->global_string_interner);
+
+    // create the compile time interpreter
+    interpreter_init(&ws->interpreter, ws->id);
 
     /*
      *

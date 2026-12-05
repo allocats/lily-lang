@@ -10,7 +10,6 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
-#include <stdlib.h>
 
 void local_symbol_table_init(LocalSymbolTable *table, u32 scope_count_estimate, u32 symbol_count_estimate, u8 id) {
     assert(table != null);
@@ -26,7 +25,7 @@ void local_symbol_table_init(LocalSymbolTable *table, u32 scope_count_estimate, 
     table->scope_count    = 1; // ScopeId 0 is reserved for the compiler
     table->scope_capacity = scope_count_estimate;
 
-    table->symbols         = lily_alloc(symbol_array_size);
+    table->symbols         = lily_aligned_alloc(alignof(Symbol), symbol_array_size);
     table->symbol_count    = 0;
     table->symbol_capacity = symbol_count_estimate;
 
@@ -67,7 +66,7 @@ SymbolId local_symbol_table_create_symbol(LocalSymbolTable *table) {
         u64 old_size = table->symbol_capacity * sizeof(Symbol);
         u64 new_size = old_size * 2;
 
-        table->symbols = lily_realloc(table->symbols, new_size);
+        table->symbols = lily_aligned_realloc(table->symbols, alignof(Symbol), old_size, new_size);
         table->symbol_capacity *= 2;
     }
 

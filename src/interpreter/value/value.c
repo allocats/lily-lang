@@ -11,45 +11,53 @@ AstNodeId modify_ast_node_from_compile_time_value(Interpreter *interpreter, Comp
 
     AstNode *node = &interpreter->file->ast.nodes[id];
 
-    node->kind = AST_LITERAL;
+    AstLiteral literal = {0};
 
     switch (value.kind) {
     case COMPILE_TIME_INTEGER: {
-        node->as.literal.kind       = LITERAL_INTEGER;
-        node->as.literal.as.integer = value.as.integer;
-        return id;
-    }
+        literal.kind       = LITERAL_INTEGER;
+        literal.as.integer = value.as.integer;
+    } break;
 
     case COMPILE_TIME_FLOATING: {
-        node->as.literal.kind        = LITERAL_FLOATING;
-        node->as.literal.as.floating = value.as.floating;
-        return id;
-    }
+        literal.kind        = LITERAL_FLOATING;
+        literal.as.floating = value.as.floating;
+    } break;
 
     case COMPILE_TIME_BOOLEAN: {
-        node->as.literal.kind       = LITERAL_BOOL;
-        node->as.literal.as.boolean = value.as.boolean;
-        return id;
-    }
+        literal.kind       = LITERAL_BOOL;
+        literal.as.boolean = value.as.boolean;
+    } break;
 
     case COMPILE_TIME_CHARACTER: {
-        node->as.literal.kind         = LITERAL_CHAR;
-        node->as.literal.as.character = value.as.character;
-        return id;
-    }
+        literal.kind         = LITERAL_CHAR;
+        literal.as.character = value.as.character;
+    } break;
 
     case COMPILE_TIME_STRING: {
-        node->as.literal.kind      = LITERAL_STRING;
-        node->as.literal.as.string = value.as.string;
-        return id;
-    }
+        literal.kind      = LITERAL_STRING;
+        literal.as.string = value.as.string;
+    } break;
 
     case COMPILE_TIME_POINTER: {
-        UNREACHABLE("not yet implemented qwq");
-    }
+        if (value.as.pointer.kind != CT_POINTER_NULL) {
+            return AST_NODE_ID_NONE;
+        }
+
+        literal.kind = LITERAL_NULL;
+    } break;
 
     case COMPILE_TIME_ERROR: {
         return AST_NODE_ID_NONE;
+    } break;
+
+    default: {
+        UNREACHABLE("");
+    } break;
     }
-    }
+
+    node->kind       = AST_LITERAL;
+    node->as.literal = literal;
+
+    return id;
 }

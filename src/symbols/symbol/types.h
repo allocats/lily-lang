@@ -72,8 +72,8 @@ typedef struct {
 
         SymbolType type_symbol;
     } as;
-} Symbol;
+} __attribute__((aligned(64))) Symbol;
 
-static_assert(48 == sizeof(Symbol)); // Sizeof Symbol changed!
+static_assert(64 == sizeof(Symbol)); // Sizeof Symbol changed!
 
 #endif // !LILY_SYMBOLS_SYMBOL_TYPES_H

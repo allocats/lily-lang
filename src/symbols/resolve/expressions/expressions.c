@@ -7,6 +7,7 @@
 #include "ids.h"
 #include "interpreter/interpreter.h"
 #include "interpreter/value/types.h"
+#include "interpreter/value/value.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/types.h"
@@ -29,7 +30,6 @@
 #include <pthread.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <string.h>
 
 extern Driver driver;
 
@@ -133,10 +133,35 @@ static TypeId resolve_execute(Resolver *r, AstNode *node, TypeId expected_type) 
         return TYPE_ID_NONE;
     }
 
-    // TODO: CompileTimeValue -> AstNode, this is temporary
-    memcpy(node, expr_node, sizeof(AstNode));
-
     CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, expr_node->id);
+
+    if (value.kind == COMPILE_TIME_ERROR) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            node->tokens,
+            "failed to run code at compile time",
+            null
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    AstNodeId id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, node->id);
+
+    if (id == AST_NODE_ID_NONE) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            node->tokens,
+            "failed to run code at compile time",
+            null
+        );
+
+        return TYPE_ID_NONE;
+    }
 
     return type_id;
 }

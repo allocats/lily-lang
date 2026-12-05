@@ -6,4 +6,7 @@
 
 CompileTimeValue interpreter_eval_node(Interpreter *interpreter, File *file, AstNodeId id);
 
+void interpreter_init(Interpreter *interpreter, WorkspaceId id);
+void interpreter_destroy(Interpreter *interpreter);
+
 #endif // !LILY_INTERPRETER_H
