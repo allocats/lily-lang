@@ -93,6 +93,35 @@ bool resolve_symbols(Workspace *ws) {
         result = false;
     }
 
+    Resolver r = {
+        .current_symbol_id = GLOBAL_SYMBOL_ID_NONE,
+        .symbol_table      = &ws->global_symbol_table,
+        .type_table        = &ws->type_table,
+        .ws                = ws,
+        .builtin_types     = ws->builtin_types,
+        .interner          = &ws->global_string_interner
+    };
+
+    for (u32 i = 0; i < ws->file_interner.count; i += 1) {
+        File *file = ws->file_interner.entries[i];
+
+        r.ast      = &file->ast;
+        r.file     = file;
+        r.scope_id = file->scope_id;
+
+        for (u32 k = 0; k < file->ast.count; k += 1) {
+            AstNode *node = &file->ast.nodes[k];
+
+            if (node->flags & AST_FLAG_TOP_DECL && node->kind == AST_EXECUTE_DIRECTIVE) {
+                TypeId type = resolve_expression(&r, node, TYPE_ID_NONE);
+
+                if (type == AST_NODE_ID_NONE) {
+                    result = false;
+                }
+            }
+        }
+    }
+
     return result;
 }
 
