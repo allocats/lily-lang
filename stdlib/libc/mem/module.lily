@@ -1,7 +1,7 @@
-malloc        :: foreign fn(size_in_bytes: usize) -> *void;
-realloc       :: foreign fn(ptr: *void, size_in_bytes: usize) -> *void;
-calloc        :: foreign fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void;
-aligned_alloc :: foreign fn(alignment: usize, size_in_bytes: usize) -> *void;
+malloc        :: foreign fn(size_in_bytes: usize) -> *void #must_use;
+realloc       :: foreign fn(ptr: *void, size_in_bytes: usize) -> *void #must_use;
+calloc        :: foreign fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #must_use;
+aligned_alloc :: foreign fn(alignment: usize, size_in_bytes: usize) -> *void #must_use;
 
 free :: foreign fn(ptr: *void);
 

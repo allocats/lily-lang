@@ -16,11 +16,12 @@
 #define AST(X)                           \
     X(AST_ERROR)                         \
                                          \
+    X(AST_ALIGN_DIRECTIVE)               \
     X(AST_EXECUTE_DIRECTIVE)             \
     X(AST_IMPORT_DIRECTIVE)              \
     X(AST_INCLUDE_DIRECTIVE)             \
+    X(AST_MUST_USE_DIRECTIVE)            \
     X(AST_PACKED_DIRECTIVE)              \
-    X(AST_ALIGN_DIRECTIVE)               \
     X(AST_WORKSPACE_NO_OUTPUT_DIRECTIVE) \
                                          \
     X(AST_IMPORT_DECL)                   \

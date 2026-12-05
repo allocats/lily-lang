@@ -1149,6 +1149,10 @@ static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, const AstN
 
     switch (op) {
     case TOK_STAR: {
+        if (lhs_is_float || rhs_is_float) {
+            return LLVMBuildFMul(ctx->llvm_builder, left, right, "");
+        }
+
         return LLVMBuildMul(ctx->llvm_builder, left, right, "");
     }
 

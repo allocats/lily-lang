@@ -6,7 +6,6 @@
 #include "driver/types.h"
 #include "ids.h"
 #include "interpreter/interpreter.h"
-#include "interpreter/types.h"
 #include "interpreter/value/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
@@ -30,10 +29,12 @@
 #include <pthread.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 extern Driver driver;
 
 // ====================== Expressions =====================
+static TypeId resolve_execute(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_identifier(Resolver *r, AstNode *node);
 static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type);
@@ -68,6 +69,9 @@ static bool is_expression_assignable(Resolver *r, AstNode *node, bool *emitted_c
 
 static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
     switch (node->kind) {
+    case AST_EXECUTE_DIRECTIVE:
+        return resolve_execute(r, node, expected_type);
+
     case AST_IDENTIFIER:
         return resolve_identifier(r, node);
 
@@ -116,6 +120,23 @@ TypeId resolve_expression(Resolver *r, AstNode *node, TypeId expected_type) {
     TypeId type_id = resolve(r, node, expected_type);
 
     node->resolved_type_id = type_id;
+
+    return type_id;
+}
+
+static TypeId resolve_execute(Resolver *r, AstNode *node, TypeId expected_type) {
+    AstNode *expr_node = &r->file->ast.nodes[node->as.exec_directive.expr];
+
+    TypeId type_id = resolve_expression(r, expr_node, expected_type);
+
+    if (type_id == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    // TODO: CompileTimeValue -> AstNode, this is temporary
+    memcpy(node, expr_node, sizeof(AstNode));
+
+    CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, expr_node->id);
 
     return type_id;
 }
@@ -230,15 +251,15 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
 
     switch (node->as.unary_op.op) {
     case TOK_AMP: {
+        if (!is_expression_addressable(r, operand_node)) {
+            resolver_cannot_reference_rvalue(r, operand_node);
+            return TYPE_ID_NONE;
+        }
+
         const Symbol *symbol = &r->symbol_table->symbols[operand_node->resolved_symbol_id];
 
         if (symbol->flags & AST_FLAG_CONSTANT) {
             resolver_cannot_address_constant(r, operand_node, symbol->name_id);
-            return TYPE_ID_NONE;
-        }
-
-        if (!is_expression_addressable(r, operand_node)) {
-            resolver_cannot_reference_rvalue(r, operand_node);
             return TYPE_ID_NONE;
         }
 
@@ -700,12 +721,7 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
         resolver_expected_unsigned_int(r, index_expr_node, index_expr_type);
     }
 
-    Interpreter interpreter = {
-        .workspace = r->ws,
-        .file      = r->file,
-    };
-
-    CompileTimeValue comptime_value = interpreter_eval_node(&interpreter, node->as.index.index_expr);
+    CompileTimeValue comptime_value = interpreter_eval_node(&r->ws->interpreter, r->file, node->as.index.index_expr);
 
     if (comptime_value.kind == COMPILE_TIME_INTEGER) {
         if (type_is_array) {

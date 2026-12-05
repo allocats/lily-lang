@@ -7,6 +7,7 @@
 #include "files/files.h"
 #include "files/types.h"
 #include "ids.h"
+#include "interpreter/types.h"
 #include "lexer/lexer.h"
 #include "linker/linker.h"
 #include "parser/directives/directives.h"
@@ -85,6 +86,13 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
         .output_name        = STR8_FROM_CSTR("main"),
     };
 
+    ws->interpreter = (Interpreter){
+        .workspace_id = id,
+        .file         = null,
+        .map          = null,
+        .map_capacity = 0
+    };
+
     file_interner_init(&ws->file_interner);
 
     /*
@@ -114,7 +122,15 @@ void workspace_destroy(Workspace *ws) {
 
     arena_destroy(&ws->standard_library_map.arena);
 
+    for (u32 i = 0; i < ws->object_path_count; i += 1) {
+        lily_free(ws->object_paths[i].ptr);
+    }
+
     lily_free(ws->object_paths);
+
+    if (ws->interpreter.map_capacity != 0 && ws->interpreter.map != null) {
+        lily_free(ws->interpreter.map);
+    }
 }
 
 /*

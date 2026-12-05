@@ -3,6 +3,7 @@
 
 #include "files/types.h"
 #include "ids.h"
+#include "interpreter/types.h"
 #include "string_interner/global/types.h"
 #include "symbols/table/global/types.h"
 #include "types/builtins/types.h"
@@ -168,6 +169,13 @@ typedef struct {
      *
      */
     SymbolId entry_point_id;
+
+    /*
+     *
+     * Compile time interpreter for code execution and const evaluation
+     *
+     */
+    Interpreter interpreter;
 
     /*
      *

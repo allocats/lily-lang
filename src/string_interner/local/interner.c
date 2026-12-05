@@ -69,6 +69,7 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
     local_string_intern_cstr(interner, "execute");
     local_string_intern_cstr(interner, "packed");
     local_string_intern_cstr(interner, "align");
+    local_string_intern_cstr(interner, "must_use");
     local_string_intern_cstr(interner, "workspace_no_output");
 
     local_string_intern_cstr(interner, "fn");

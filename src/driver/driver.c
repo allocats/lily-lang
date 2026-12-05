@@ -162,6 +162,8 @@ void driver_destroy(Driver *driver) {
 
     threadpool_destroy(&driver->thread_pool);
 
+    lily_free(driver->codegen_contexts);
+
     /*
      *
      * diagnostics

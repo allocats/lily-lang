@@ -6,8 +6,8 @@
 #include "driver/types.h"
 #include "ids.h"
 #include "interpreter/interpreter.h"
-#include "interpreter/types.h"
 #include "interpreter/value/types.h"
+#include "interpreter/value/value.h"
 #include "resolver_stack/stack.h"
 #include "resolver_stack/types.h"
 #include "string_interner/global/interner.h"
@@ -967,12 +967,9 @@ static bool resolve_variable(Resolver *r, SymbolId id) {
     if (symbol->flags & AST_FLAG_CONSTANT) {
         assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
 
-        Interpreter interpreter = {
-            .file      = r->file,
-            .workspace = r->ws,
-        };
+        AstNodeId init_expr_id = node->as.variable_decl.init_expr;
 
-        CompileTimeValue value = interpreter_eval_node(&interpreter, node->as.variable_decl.init_expr);
+        CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, init_expr_id);
 
         if (value.kind == COMPILE_TIME_ERROR) {
             resolver_initializer_is_not_constant(r, node, symbol->name_id);
@@ -980,6 +977,16 @@ static bool resolve_variable(Resolver *r, SymbolId id) {
             symbol->state = RESOLVE_ERROR;
 
             return false;
+        }
+
+        AstNodeId value_id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, init_expr_id);
+
+        if (value_id == AST_NODE_ID_NONE) {
+            printf("Failed to make value!\n");
+
+            result = false;
+        } else {
+            node->as.variable_decl.init_expr = value_id;
         }
     }
 
@@ -1089,7 +1096,37 @@ bool resolve_block(Resolver *r, AstNodeId id) {
             break;
         }
 
-        case AST_FUNCTION_CALL:
+        case AST_FUNCTION_CALL: {
+            if (resolve_expression(r, stmt, TYPE_ID_NONE) == TYPE_ID_NONE) {
+                result = false;
+            }
+
+            Symbol *symbol = &r->symbol_table->symbols[stmt->resolved_symbol_id];
+
+            if (symbol->flags & AST_FLAG_MUST_USE) {
+                str8 name = r->ws->global_string_interner.entries[symbol->name_id].str;
+
+                str8 msg  = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
+                str8 help = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
+
+                snprintf(msg.ptr, msg.len, "return value for '%.*s' cannot be ignored", STR8_FMT(name));
+                snprintf(help.ptr, help.len, "'%.*s' is declared with #must_use", STR8_FMT(name));
+
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    stmt->tokens,
+                    msg.ptr,
+                    help.ptr
+                );
+
+                result = false;
+            }
+
+            break;
+        }
+
         case AST_BINARY_OP: {
             if (resolve_expression(r, stmt, TYPE_ID_NONE) == TYPE_ID_NONE) {
                 result = false;

@@ -4,6 +4,7 @@
 #include "diagnostics/types.h"
 #include "ids.h"
 #include "parser/declarations/declarations.h"
+#include "parser/directives/directives.h"
 #include "parser/parser.h"
 #include "parser/recovery/recovery.h"
 #include "parser/recovery/types.h"
@@ -12,6 +13,7 @@
 #include "string_interner/local/interner.h"
 #include "threadpool/types.h"
 #include "tokens/kinds.h"
+#include <stdio.h>
 
 extern thread_local ThreadContext thread_context;
 
@@ -324,6 +326,28 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
         node = parser_get_node(p, id);
 
         node->as.func_decl.return_type_expr = return_type_expression_id;
+    }
+
+    node = parser_get_node(p, id);
+
+    if (parser_check(p, TOK_HASHTAG)) {
+        AstNodeId directive_id  = parse_directive(p);
+        AstNode *directive_node = parser_get_node(p, directive_id);
+
+        if (directive_node->kind == AST_MUST_USE_DIRECTIVE) {
+            node = parser_get_node(p, id);
+
+            node->flags |= AST_FLAG_MUST_USE;
+        } else {
+            diagnostic_add_token_span(
+                thread_context.diagnostic_engine,
+                p->file,
+                DIAG_ERROR,
+                directive_node->tokens,
+                "invalid directive for function",
+                "this directive is not allowed on functions"
+            );
+        }
     }
 
     node = parser_get_node(p, id);

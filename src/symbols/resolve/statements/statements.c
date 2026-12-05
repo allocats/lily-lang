@@ -5,8 +5,8 @@
 #include "driver/types.h"
 #include "ids.h"
 #include "interpreter/interpreter.h"
-#include "interpreter/types.h"
 #include "interpreter/value/types.h"
+#include "interpreter/value/value.h"
 #include "resolver_stack/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
@@ -33,6 +33,8 @@ extern Driver driver;
 
 bool resolve_variable_declaration(Resolver *r, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
+
+    AstNodeId id = node->id;
 
     StringId global_string_id = node->as.variable_decl.name;
 
@@ -128,12 +130,9 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
     if (symbol->flags & AST_FLAG_CONSTANT) {
         assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
 
-        Interpreter interpreter = {
-            .file      = r->file,
-            .workspace = r->ws,
-        };
+        AstNodeId init_expr_id = node->as.variable_decl.init_expr;
 
-        CompileTimeValue value = interpreter_eval_node(&interpreter, node->as.variable_decl.init_expr);
+        CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, init_expr_id);
 
         if (value.kind == COMPILE_TIME_ERROR) {
             resolver_initializer_is_not_constant(r, node, global_string_id);
@@ -141,6 +140,16 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
             symbol->state = RESOLVE_ERROR;
 
             return false;
+        }
+
+        AstNodeId value_id = modify_ast_node_from_compile_time_value(&r->ws->interpreter, value, init_expr_id);
+
+        if (value_id == AST_NODE_ID_NONE) {
+            printf("Failed to make value!\n");
+
+            return false;
+        } else {
+            node->as.variable_decl.init_expr = value_id;
         }
     }
 

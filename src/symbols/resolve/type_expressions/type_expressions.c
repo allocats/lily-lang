@@ -5,7 +5,6 @@
 #include "driver/types.h"
 #include "ids.h"
 #include "interpreter/interpreter.h"
-#include "interpreter/types.h"
 #include "interpreter/value/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
@@ -274,12 +273,7 @@ static TypeId resolve_array_type(Resolver *r, AstTypeArray type) {
 
     AstNode *size_expr_node = &r->file->ast.nodes[type.size_expr];
 
-    Interpreter interpreter = {
-        .workspace = r->ws,
-        .file      = r->file
-    };
-
-    CompileTimeValue value = interpreter_eval_node(&interpreter, type.size_expr);
+    CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, type.size_expr);
 
     if (value.kind == COMPILE_TIME_ERROR) {
         diagnostic_add_token_span(

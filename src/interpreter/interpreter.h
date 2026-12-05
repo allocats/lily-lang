@@ -4,6 +4,6 @@
 #include "interpreter/types.h"
 #include "interpreter/value/types.h"
 
-CompileTimeValue interpreter_eval_node(Interpreter *interpreter, AstNodeId id);
+CompileTimeValue interpreter_eval_node(Interpreter *interpreter, File *file, AstNodeId id);
 
 #endif // !LILY_INTERPRETER_H

@@ -10,6 +10,7 @@
 #include "parser/parser.h"
 #include "parser/recovery/recovery.h"
 #include "parser/recovery/types.h"
+#include "parser/statements/statements.h"
 #include "string_interner/local/interner.h"
 #include "string_interner/local/types.h"
 #include "threadpool/threadpool.h"
@@ -36,7 +37,7 @@ static thread_local char relative_scratch[PATH_MAX] = {0};
  * this MUST be updated as new directives are added
  *
  */
-static constexpr u32 directive_count          = 6;
+static constexpr u32 directive_count          = 7;
 static AstKind directive_lut[directive_count] = {0};
 
 /*
@@ -68,6 +69,7 @@ void init_directive_lut(LocalStringInterner *string_interner) {
     directive_lut[intern("execute")]             = AST_EXECUTE_DIRECTIVE;
     directive_lut[intern("packed")]              = AST_PACKED_DIRECTIVE;
     directive_lut[intern("align")]               = AST_ALIGN_DIRECTIVE;
+    directive_lut[intern("must_use")]            = AST_MUST_USE_DIRECTIVE;
     directive_lut[intern("workspace_no_output")] = AST_WORKSPACE_NO_OUTPUT_DIRECTIVE;
 
 #undef intern
@@ -137,6 +139,7 @@ AstNodeId parse_directive(Parser *p) {
         return parse_execute_directive(p, id);
 
     case AST_PACKED_DIRECTIVE:
+    case AST_MUST_USE_DIRECTIVE:
         return id;
 
     case AST_ALIGN_DIRECTIVE:
@@ -396,7 +399,13 @@ static AstNodeId parse_include_directive(Parser *p, AstNodeId id) {
 }
 
 static AstNodeId parse_execute_directive(Parser *p, AstNodeId id) {
-    AstNodeId expr_id = parse_expression(p);
+    AstNodeId expr_id = AST_NODE_ID_NONE;
+
+    if (parser_check(p, TOK_L_BRACE)) {
+        expr_id = parse_block(p);
+    } else {
+        expr_id = parse_expression(p);
+    }
 
     AstNode *node = parser_get_node(p, id);
 

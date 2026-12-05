@@ -7,7 +7,6 @@
 
 #define COMPILE_TIME_VALUE_KINDS(X) \
     X(COMPILE_TIME_ERROR)           \
-    X(COMPILE_TIME_AST_NODE)        \
     X(COMPILE_TIME_INTEGER)         \
     X(COMPILE_TIME_FLOATING)        \
     X(COMPILE_TIME_BOOLEAN)         \
@@ -29,13 +28,12 @@ typedef struct {
     CompileTimeValueKind kind;
 
     union {
-        AstNodeId ast_node;
         i64 integer;
         f64 floating;
         bool boolean;
         StringId string; // maybe str8 instead
         char character;
-        void *pointer;
+        SymbolId pointer; // lifetimeless ID to where it belongs! or maybe make an allocations table qwq
     } as;
 } CompileTimeValue;
 
