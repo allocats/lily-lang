@@ -72,6 +72,9 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
     case AST_EXECUTE_DIRECTIVE:
         return resolve_execute(r, node, expected_type);
 
+    case AST_BLOCK:
+        return resolve_block(r, node->id, expected_type);
+
     case AST_IDENTIFIER:
         return resolve_identifier(r, node);
 

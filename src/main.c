@@ -50,7 +50,7 @@ i32 main(i32 argc, char **argv) {
 
         args[i - 1] = (str8){
             .ptr = arg,
-            .len = strlen(arg)
+            .len = (u32)strlen(arg)
         };
     }
 

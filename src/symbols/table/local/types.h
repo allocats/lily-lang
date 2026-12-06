@@ -15,7 +15,7 @@ typedef struct {
     u32 symbol_count;
     u32 symbol_capacity;
 
-    u32 id;
+    u8 id;
 
     Arena scope_data_arena;
 } __attribute__((aligned(64))) LocalSymbolTable;

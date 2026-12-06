@@ -84,7 +84,7 @@ CompileTimeValue interpreter_eval_node(Interpreter *interpreter, File *file, Ast
     Workspace *workspace = driver.workspaces[interpreter->workspace_id];
 
     if (workspace->global_symbol_table.symbol_count >= interpreter->map_capacity) {
-        u64 capacity = NEXT_POWER_OF_TWO(workspace->global_symbol_table.symbol_count);
+        u32 capacity = NEXT_POWER_OF_TWO(workspace->global_symbol_table.symbol_count);
         u64 size     = capacity * sizeof(CompileTimeValue);
 
         interpreter->map          = lily_realloc(interpreter->map, size);
@@ -891,16 +891,16 @@ void interpreter_init(Interpreter *interpreter, WorkspaceId id) {
     interpreter->file         = null;
     interpreter->workspace_id = id;
 
-    u64 capacity = NEXT_POWER_OF_TWO(workspace->global_symbol_table.symbol_count);
+    u32 capacity = NEXT_POWER_OF_TWO(workspace->global_symbol_table.symbol_count);
 
     interpreter->map          = lily_calloc(capacity, sizeof(CompileTimeValue));
     interpreter->map_capacity = capacity;
 
-    constexpr usize MAX_STACK_SIZE = KB(32);
-    constexpr usize MAX_FRAME_SIZE = KB(32);
+    constexpr u64 MAX_STACK_SIZE = KB(32);
+    constexpr u64 MAX_FRAME_SIZE = KB(32);
 
-    constexpr usize STACK_CAPACITY = MAX_STACK_SIZE / sizeof(CompileTimeValue);
-    constexpr usize FRAME_CAPACITY = MAX_FRAME_SIZE / sizeof(CallFrame);
+    constexpr u32 STACK_CAPACITY = MAX_STACK_SIZE / sizeof(CompileTimeValue);
+    constexpr u32 FRAME_CAPACITY = MAX_FRAME_SIZE / sizeof(CallFrame);
 
     interpreter->call_stack.stack          = lily_calloc(STACK_CAPACITY, sizeof(CompileTimeValue));
     interpreter->call_stack.stack_top      = 0;

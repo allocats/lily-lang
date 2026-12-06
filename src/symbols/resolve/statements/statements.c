@@ -14,7 +14,6 @@
 #include "symbols/resolve/resolve.h"
 #include "symbols/resolve/type_expressions/type_expressions.h"
 #include "symbols/symbol/kinds.h"
-#include "symbols/symbol/symbol.h"
 #include "symbols/table/global/table.h"
 #include "types/entries/entries.h"
 #include "utils/macros.h"
@@ -172,10 +171,6 @@ bool resolve_defer_statement(Resolver *r, AstNode *node) {
 
     AstNode *expression = &r->ast->nodes[node->as.defer_stmt.expr];
 
-    if (expression->kind == AST_BLOCK) {
-        return resolve_block(r, expression->id);
-    }
-
     TypeId expression_type_id = resolve_expression(r, expression, TYPE_ID_NONE);
 
     if (expression_type_id == TYPE_ID_NONE) {
@@ -195,49 +190,47 @@ bool resolve_defer_statement(Resolver *r, AstNode *node) {
  *  ==============================
  */
 
-bool resolve_return_statement(Resolver *r, AstNode *node) {
+TypeId resolve_return_statement(Resolver *r, AstNode *node, TypeId expected_type) {
     assert(node->kind == AST_RETURN_STMT);
 
-    TypeId return_type_id = symbol_get_type(r->symbol_table, r->current_symbol_id);
-
-    if (return_type_id == TYPE_ID_NONE) {
-        return false;
-    }
-
-    node->resolved_type_id = return_type_id;
-
     if (node->as.return_stmt.expr == AST_NODE_ID_NONE) {
-        if (return_type_id == r->builtin_types.type_void) {
-            return true;
+        if (expected_type == r->builtin_types.type_void) {
+            return expected_type;
         } else {
             AstNode *expression = &r->ast->nodes[node->as.return_stmt.expr];
 
-            TypeId expression_type_id = resolve_expression(r, expression, return_type_id);
+            TypeId expression_type_id = resolve_expression(r, expression, expected_type);
 
             if (expression_type_id == TYPE_ID_NONE) {
-                return false;
+                return TYPE_ID_NONE;
             }
 
-            resolver_mismatched_types(r, node, return_type_id, expression_type_id);
+            resolver_mismatched_types(r, node, expected_type, expression_type_id);
 
-            return false;
+            return TYPE_ID_NONE;
         }
     }
 
     AstNode *expression = &r->ast->nodes[node->as.return_stmt.expr];
 
-    TypeId expression_type_id = resolve_expression(r, expression, return_type_id);
+    TypeId expression_type_id = resolve_expression(r, expression, expected_type);
 
     if (expression_type_id == TYPE_ID_NONE) {
-        return false;
+        return TYPE_ID_NONE;
     }
 
-    if (!types_are_assignable(r->type_table, &r->builtin_types, return_type_id, expression_type_id)) {
-        resolver_mismatched_types(r, node, return_type_id, expression_type_id);
-        return false;
+    node->resolved_type_id = expression_type_id;
+
+    if (expected_type != TYPE_ID_NONE) {
+        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, expression_type_id)) {
+            resolver_mismatched_types(r, node, expected_type, expression_type_id);
+            return TYPE_ID_NONE;
+        }
+
+        return expected_type;
     }
 
-    return true;
+    return expression_type_id;
 }
 
 /*
@@ -248,7 +241,7 @@ bool resolve_return_statement(Resolver *r, AstNode *node) {
  *  ==============================
  */
 
-bool resolve_if_statement(Resolver *r, AstNode *node) {
+TypeId resolve_if_statement(Resolver *r, AstNode *node, TypeId expected_type) {
     assert(node->kind == AST_IF_STMT);
 
     TypeId bool_type = r->builtin_types.type_bool;
@@ -265,22 +258,22 @@ bool resolve_if_statement(Resolver *r, AstNode *node) {
         TypeId condition_type = resolve_expression(r, condition_node, bool_type);
 
         if (condition_type == TYPE_ID_NONE) {
-            return false;
+            return TYPE_ID_NONE;
         }
 
         if (condition_type != bool_type) {
             resolver_mismatched_types(r, condition_node, bool_type, condition_type);
-            return false;
+            return TYPE_ID_NONE;
         }
 
         resolver_enter_scope(r);
 
-        bool block_result = resolve_block(r, branch_node->as.branch.body);
+        TypeId block_type = resolve_block(r, branch_node->as.branch.body, expected_type);
 
         resolver_exit_scope(r);
 
-        if (!block_result) {
-            return false;
+        if (block_type == TYPE_ID_NONE) {
+            return TYPE_ID_NONE;
         }
     }
 
@@ -289,16 +282,16 @@ bool resolve_if_statement(Resolver *r, AstNode *node) {
     if (else_block_id != AST_NODE_ID_NONE) {
         resolver_enter_scope(r);
 
-        bool block_result = resolve_block(r, else_block_id);
+        TypeId block_type = resolve_block(r, else_block_id, expected_type);
 
         resolver_exit_scope(r);
 
-        if (!block_result) {
-            return false;
+        if (block_type == TYPE_ID_NONE) {
+            return TYPE_ID_NONE;
         }
     }
 
-    return true;
+    return expected_type;
 }
 
 /*
@@ -309,7 +302,7 @@ bool resolve_if_statement(Resolver *r, AstNode *node) {
  *  ==============================
  */
 
-bool resolve_while_loop(Resolver *r, AstNode *node) {
+TypeId resolve_while_loop(Resolver *r, AstNode *node, TypeId expected_type) {
     assert(node->kind == AST_WHILE_LOOP);
 
     TypeId bool_type = r->builtin_types.type_bool;
@@ -320,19 +313,19 @@ bool resolve_while_loop(Resolver *r, AstNode *node) {
     TypeId condition_type = resolve_expression(r, condition_node, bool_type);
 
     if (condition_type == TYPE_ID_NONE) {
-        return false;
+        return TYPE_ID_NONE;
     }
 
     if (condition_type != bool_type) {
         resolver_mismatched_types(r, condition_node, bool_type, condition_type);
-        return false;
+        return TYPE_ID_NONE;
     }
 
     resolver_enter_scope(r);
 
-    bool block_result = resolve_block(r, node->as.while_loop.body);
+    TypeId block_type = resolve_block(r, node->as.while_loop.body, expected_type);
 
     resolver_exit_scope(r);
 
-    return block_result;
+    return block_type;
 }

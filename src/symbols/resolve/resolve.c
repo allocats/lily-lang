@@ -53,7 +53,7 @@ static bool resolve_import(Resolver *r, SymbolId id);
 static bool resolve_struct(Resolver *r, SymbolId id);
 static bool resolve_union(Resolver *r, SymbolId id);
 static bool resolve_function(Resolver *r, SymbolId id);
-static bool resolve_variable(Resolver *r, SymbolId id);
+static bool resolve_global_variable(Resolver *r, SymbolId id);
 
 static bool node_returns(Resolver *r, const AstNodeId id);
 static bool check_if_function_returns(Resolver *r, const AstNode *node);
@@ -256,7 +256,7 @@ static bool resolve_symbol_body(Workspace *ws, SymbolId id) {
         return resolve_function(&r, id);
 
     case SYMBOL_VARIABLE:
-        return resolve_variable(&r, id);
+        return resolve_global_variable(&r, id);
 
     case SYMBOL_ERROR:
         return false;
@@ -738,6 +738,8 @@ static bool resolve_function(Resolver *r, SymbolId id) {
     const Symbol *symbol = &r->symbol_table->symbols[id];
     const AstNode *node  = &r->file->ast.nodes[symbol->ast_node_id];
 
+    TypeId return_type_id = symbol->as.function_symbol.return_type_id;
+
     /*
      *
      * Early return as `instrinic` and `foreign` functions do not have bodies
@@ -875,7 +877,7 @@ static bool resolve_function(Resolver *r, SymbolId id) {
 
     r->scope_id = symbol->as.function_symbol.scope_id;
 
-    bool result = resolve_block(r, node->as.func_decl.body);
+    bool result = resolve_block(r, node->as.func_decl.body, return_type_id) == TYPE_ID_NONE ? false : true;
 
     /*
      *
@@ -900,7 +902,7 @@ static bool resolve_function(Resolver *r, SymbolId id) {
     return result;
 }
 
-static bool resolve_variable(Resolver *r, SymbolId id) {
+static bool resolve_global_variable(Resolver *r, SymbolId id) {
     Symbol *symbol = &r->symbol_table->symbols[id];
 
     File *file    = r->ws->file_interner.entries[symbol->file_id];
@@ -1036,10 +1038,12 @@ static bool resolve_variable(Resolver *r, SymbolId id) {
     return result;
 }
 
-bool resolve_block(Resolver *r, AstNodeId id) {
+TypeId resolve_block(Resolver *r, AstNodeId id, TypeId expected_type) {
     const AstNode *node = &r->file->ast.nodes[id];
 
     assert(node->kind == AST_BLOCK);
+
+    TypeId block_type_id = expected_type;
 
     bool result = true;
 
@@ -1057,8 +1061,12 @@ bool resolve_block(Resolver *r, AstNodeId id) {
         }
 
         case AST_RETURN_STMT: {
-            if (!resolve_return_statement(r, stmt)) {
+            if (resolve_return_statement(r, stmt, expected_type) == TYPE_ID_NONE) {
                 result = false;
+            } else {
+                if (block_type_id == TYPE_ID_NONE) {
+                    block_type_id = stmt->resolved_type_id;
+                }
             }
 
             if (i != node->as.block.statements.count - 1) {
@@ -1096,7 +1104,7 @@ bool resolve_block(Resolver *r, AstNodeId id) {
         }
 
         case AST_IF_STMT: {
-            if (!resolve_if_statement(r, stmt)) {
+            if (resolve_if_statement(r, stmt, expected_type) == TYPE_ID_NONE) {
                 result = false;
             }
 
@@ -1104,16 +1112,31 @@ bool resolve_block(Resolver *r, AstNodeId id) {
         }
 
         case AST_WHILE_LOOP: {
-            if (!resolve_while_loop(r, stmt)) {
+            if (resolve_while_loop(r, stmt, expected_type) == TYPE_ID_NONE) {
                 result = false;
             }
 
             break;
         }
 
-        case AST_EXECUTE_DIRECTIVE:
-        case AST_FOR_LOOP:
+        case AST_EXECUTE_DIRECTIVE: {
+            if (resolve_expression(r, stmt, expected_type) == TYPE_ID_NONE) {
+                result = false;
+            }
+
+            break;
+        }
+
+        case AST_FOR_LOOP: {
+            UNREACHABLE("Need to implement for loop");
+            break;
+        }
+
         case AST_BLOCK: {
+            if (resolve_block(r, stmt_id, expected_type) == TYPE_ID_NONE) {
+                result = false;
+            }
+
             break;
         }
 
@@ -1206,7 +1229,11 @@ bool resolve_block(Resolver *r, AstNodeId id) {
         }
     }
 
-    return result;
+    if (!result) {
+        return TYPE_ID_NONE;
+    } else {
+        return block_type_id != AST_NODE_ID_NONE ? block_type_id : r->builtin_types.type_void;
+    }
 }
 
 /*

@@ -206,11 +206,11 @@ StringId local_string_lookup_str8(LocalStringInterner *interner, str8 str) {
  */
 
 inline StringId local_string_intern_cstr(LocalStringInterner *interner, const char *str) {
-    return local_string_intern_str8(interner, (str8){.ptr = (char *)str, .len = strlen(str)});
+    return local_string_intern_str8(interner, (str8){.ptr = (char *)str, .len = (u32)strlen(str)});
 }
 
 inline StringId local_string_lookup_cstr(LocalStringInterner *interner, const char *str) {
-    return local_string_lookup_str8(interner, (str8){.ptr = (char *)str, .len = strlen(str)});
+    return local_string_lookup_str8(interner, (str8){.ptr = (char *)str, .len = (u32)strlen(str)});
 }
 
 /*
