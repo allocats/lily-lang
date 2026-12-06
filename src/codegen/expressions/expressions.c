@@ -593,6 +593,12 @@ static LLVMValueRef codegen_string_literal(CodegenCtx *ctx, const StringId id) {
 static LLVMValueRef codegen_member_access(CodegenCtx *ctx, const AstNode *node) {
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[node->resolved_symbol_id];
 
+    if (symbol->kind == SYMBOL_VARIANT) {
+        TypeId integer_type = symbol->as.variant_symbol.type_id;
+
+        return LLVMConstInt(type_to_llvm_type(integer_type), symbol->as.variant_symbol.value, 0);
+    }
+
     if (symbol->kind != SYMBOL_FIELD) {
         return codegen_identifier(ctx, &ctx->file->ast.nodes[node->as.member_access.member]);
     }

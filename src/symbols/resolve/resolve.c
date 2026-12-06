@@ -50,6 +50,7 @@ static StringId main_string_id = GLOBAL_STRING_ID_NONE;
 static bool resolve_symbol_body(Workspace *ws, SymbolId id);
 
 static bool resolve_import(Resolver *r, SymbolId id);
+static bool resolve_enum(Resolver *r, SymbolId id);
 static bool resolve_struct(Resolver *r, SymbolId id);
 static bool resolve_union(Resolver *r, SymbolId id);
 static bool resolve_function(Resolver *r, SymbolId id);
@@ -246,6 +247,9 @@ static bool resolve_symbol_body(Workspace *ws, SymbolId id) {
     case SYMBOL_IMPORT:
         return resolve_import(&r, id);
 
+    case SYMBOL_ENUM:
+        return resolve_enum(&r, id);
+
     case SYMBOL_STRUCT:
         return resolve_struct(&r, id);
 
@@ -276,6 +280,176 @@ static bool resolve_import(Resolver *r, SymbolId id) {
     return true;
 }
 
+static bool resolve_enum(Resolver *r, SymbolId id) {
+    Symbol *symbol = resolver_get_symbol(r, id);
+    assert(symbol->kind == SYMBOL_ENUM);
+
+    TypeId enum_type_id = type_table_intern_nominal(r->type_table, TYPE_ENUM, id);
+    assert(enum_type_id != TYPE_ID_NONE);
+
+    Type *enum_type = &r->type_table->entries[enum_type_id];
+
+    symbol->as.enum_symbol.resolved_type_id = enum_type_id;
+
+    u32 variant_count = symbol->as.enum_symbol.variant_count;
+
+    if (variant_count != 0) {
+        u64 variants_size = sizeof(SymbolId) * variant_count;
+
+        symbol->as.enum_symbol.variants = arena_alloc(&r->symbol_table->symbol_data_arena, variants_size);
+
+        memset(symbol->as.enum_symbol.variants, U8_MAX, variants_size);
+    }
+
+    /*
+     *
+     * backup the state
+     *
+     */
+    File *r_file_restore    = r->file;
+    ScopeId r_scope_restore = r->scope_id;
+
+    /*
+     *
+     * set the new state
+     *
+     */
+    File *file = r->ws->file_interner.entries[symbol->file_id];
+
+    AstNode *node = &file->ast.nodes[symbol->ast_node_id];
+    assert(node->kind == AST_ENUM_DECL);
+
+    AstNodeId type_expr_id = node->as.enum_decl.type_expr;
+
+    TypeId underlying_type = r->builtin_types.type_i32;
+
+    if (type_expr_id != AST_NODE_ID_NONE) {
+        AstNode *type_expr_node = &r->file->ast.nodes[type_expr_id];
+
+        underlying_type = resolve_expression(r, type_expr_node, TYPE_ID_NONE);
+
+        if (underlying_type == TYPE_ID_NONE) {
+            return false;
+        }
+
+        if (!type_is_int(r->builtin_types, underlying_type)) {
+            str8 name = r->interner->entries[symbol->name_id].str;
+
+            str8 msg = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
+
+            snprintf(msg.ptr, msg.len, "the underlying type of enum '%.*s' is not an integer", STR8_FMT(name));
+
+            diagnostic_add_token_span(
+                &driver.global_diagnostic_engine,
+                r->file,
+                DIAG_ERROR,
+                type_expr_node->tokens,
+                msg.ptr,
+                "enums must be an integer"
+            );
+
+            return false;
+        }
+    }
+
+    enum_type->as.enum_type.underlying_type_id = underlying_type;
+
+    node->resolved_type_id   = enum_type_id;
+    node->resolved_symbol_id = id;
+
+    r->file     = file;
+    r->ast      = &file->ast;
+    r->scope_id = file->scope_id;
+
+    bool result = true;
+
+    // Enter new scope
+    ScopeId enum_scope_id = resolver_enter_scope(r);
+
+    symbol->as.struct_symbol.scope_id = enum_scope_id;
+
+    for (u32 i = 0; i < variant_count; i += 1) {
+        AstNodeId variant_id  = node->as.enum_decl.variants.ids[i];
+        AstNode *variant_node = &r->file->ast.nodes[variant_id];
+
+        assert(variant_node->kind == AST_VARIANT_DECL);
+
+        StringId variant_name_id           = global_string_from_local_id(variant_node->as.variant_decl.name);
+        variant_node->as.variant_decl.name = variant_name_id;
+
+        SymbolId variant_symbol_id = global_scope_lookup(r->symbol_table, enum_scope_id, variant_name_id);
+
+        if (variant_symbol_id != GLOBAL_SYMBOL_ID_NONE) {
+            resolver_error_symbol_redefined(r, variant_node, variant_symbol_id, variant_name_id);
+            result = false;
+            continue;
+        }
+
+        AstNodeId variant_value_id = variant_node->as.variant_decl.value_expr;
+
+        i64 value = i;
+
+        if (variant_value_id != AST_NODE_ID_NONE) {
+            AstNode *variant_value_node = &r->file->ast.nodes[variant_value_id];
+
+            TypeId type_id = resolve_expression(r, variant_value_node, underlying_type);
+
+            if (type_id == TYPE_ID_NONE) {
+                result = false;
+                continue;
+            }
+
+            if (!types_are_assignable(r->type_table, &r->builtin_types, underlying_type, type_id)) {
+                resolver_mismatched_types(r, variant_value_node, underlying_type, type_id);
+                result = false;
+                continue;
+            }
+
+            CompileTimeValue comptime_value = interpreter_eval_node(&r->ws->interpreter, r->file, variant_value_id);
+
+            if (comptime_value.kind == COMPILE_TIME_ERROR) {
+                resolver_initializer_is_not_constant(r, variant_value_node, variant_name_id);
+                result = false;
+                continue;
+            }
+
+            value = comptime_value.as.integer;
+
+            if (!type_int_can_fit_value(r->builtin_types, underlying_type, value)) {
+                resolver_integer_cannot_fit_value(r, variant_value_node, underlying_type, value);
+                result = false;
+                continue;
+            }
+        }
+
+        variant_symbol_id = global_scope_intern(r->symbol_table, enum_scope_id, variant_name_id);
+
+        Symbol *variant_symbol = resolver_get_symbol(r, variant_symbol_id);
+
+        variant_symbol->kind        = SYMBOL_VARIANT;
+        variant_symbol->state       = RESOLVE_RESOLVED;
+        variant_symbol->ast_node_id = variant_name_id;
+        variant_symbol->file_id     = r->file->id;
+        variant_symbol->flags       = variant_node->flags;
+
+        variant_symbol->as.variant_symbol.value   = value;
+        variant_symbol->as.variant_symbol.type_id = underlying_type;
+    }
+
+    resolver_exit_scope(r);
+
+    /*
+     *
+     * restore the state
+     *
+     */
+    r->file     = r_file_restore;
+    r->ast      = &r_file_restore->ast;
+    r->scope_id = r_scope_restore;
+
+    return result;
+}
+
 static bool resolve_struct(Resolver *r, SymbolId id) {
     Symbol *symbol = resolver_get_symbol(r, id);
     assert(symbol->kind == SYMBOL_STRUCT);
@@ -292,8 +466,7 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
     if (field_count != 0) {
         u64 fields_size = sizeof(SymbolId) * field_count;
 
-        symbol->as.struct_symbol.fields      = arena_alloc(&r->symbol_table->symbol_data_arena, fields_size);
-        symbol->as.struct_symbol.field_count = field_count;
+        symbol->as.struct_symbol.fields = arena_alloc(&r->symbol_table->symbol_data_arena, fields_size);
         memset(symbol->as.struct_symbol.fields, U8_MAX, fields_size);
 
         struct_type->as.struct_type.fields      = arena_alloc(&r->type_table->gpa, fields_size);
@@ -341,8 +514,6 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
         field_node->as.field_decl.name = field_name_id;
 
         SymbolId field_symbol_id = global_symbol_table_lookup(r->symbol_table, r->scope_id, field_name_id);
-
-        symbol = resolver_get_symbol(r, id);
 
         if (field_symbol_id != GLOBAL_SYMBOL_ID_NONE) {
             resolver_error_symbol_redefined(r, field_node, field_symbol_id, field_name_id);
@@ -451,8 +622,7 @@ static bool resolve_union(Resolver *r, SymbolId id) {
     if (field_count != 0) {
         u64 fields_size = sizeof(SymbolId) * field_count;
 
-        symbol->as.union_symbol.fields      = arena_alloc(&r->symbol_table->symbol_data_arena, fields_size);
-        symbol->as.union_symbol.field_count = field_count;
+        symbol->as.union_symbol.fields = arena_alloc(&r->symbol_table->symbol_data_arena, fields_size);
         memset(symbol->as.union_symbol.fields, U8_MAX, fields_size);
 
         union_type->as.union_type.fields      = arena_alloc(&r->type_table->gpa, fields_size);

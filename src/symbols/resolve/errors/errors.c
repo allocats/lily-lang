@@ -436,6 +436,29 @@ void resolver_type_is_not_comparable(Resolver *r, AstNode *node, TypeId found) {
     );
 }
 
+void resolver_integer_cannot_fit_value(Resolver *r, AstNode *node, TypeId integer, i64 value) {
+    DiagnosticEngine *engine = &driver.global_diagnostic_engine;
+
+    str8 type = type_to_diagnostic_str(r, engine, integer);
+
+    str8 msg = DIAGNOSTIC_ALLOC_MSG(engine);
+
+    if (value < 0) {
+        snprintf(msg.ptr, msg.len, "'%.*s' cannot fit %ld", STR8_FMT(type), value);
+    } else {
+        snprintf(msg.ptr, msg.len, "'%.*s' cannot fit %lu", STR8_FMT(type), (u64)value);
+    }
+
+    diagnostic_add_token_span(
+        engine,
+        r->file,
+        DIAG_ERROR,
+        node->tokens,
+        msg.ptr,
+        "change the type declaration or make this literal smaller"
+    );
+}
+
 void resolver_initializer_is_not_constant(Resolver *r, AstNode *node, StringId name_id) {
     DiagnosticEngine *engine = &driver.global_diagnostic_engine;
 

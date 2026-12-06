@@ -66,6 +66,19 @@ typedef struct {
 *
 */
 
+#define U8_MIN 0
+#define U16_MIN 0
+#define U32_MIN 0
+#define U64_MIN 0
+
+#define I8_MIN INT8_MIN
+#define I16_MIN INT16_MIN
+#define I32_MIN INT32_MIN
+#define I64_MIN INT64_MIN
+
+#define USIZE_MIN 0
+#define ISIZE_MIN PTRDIFF_MIN
+
 #define U8_MAX UINT8_MAX
 #define U16_MAX UINT16_MAX
 #define U32_MAX UINT32_MAX

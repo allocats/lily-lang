@@ -2,7 +2,63 @@
 #include "ids.h"
 #include "types/builtins/types.h"
 #include "types/entries/kinds.h"
+#include "utils/types.h"
 #include <assert.h>
+
+#define CHECK(ty, value) \
+    (((value) >= ty##_MIN) && ((value) <= ty##_MAX))
+
+bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value) {
+    if (!type_is_int(builtins, id)) {
+        return false;
+    }
+
+    // ===== unsigned integers =====
+
+    if (id == builtins.type_u8) {
+        return CHECK(U8, value);
+    }
+
+    if (id == builtins.type_u16) {
+        return CHECK(U16, value);
+    }
+
+    if (id == builtins.type_u32) {
+        return CHECK(U32, value);
+    }
+
+    if (id == builtins.type_u64) {
+        return CHECK(U64, (u64)value);
+    }
+
+    if (id == builtins.type_usize) {
+        return CHECK(USIZE, (usize)value);
+    }
+
+    // ===== signed integers =====
+
+    if (id == builtins.type_i8) {
+        return CHECK(I8, value);
+    }
+
+    if (id == builtins.type_i16) {
+        return CHECK(I16, value);
+    }
+
+    if (id == builtins.type_i32) {
+        return CHECK(I32, value);
+    }
+
+    if (id == builtins.type_i64) {
+        return CHECK(I64, (i64)value);
+    }
+
+    if (id == builtins.type_isize) {
+        return CHECK(ISIZE, (isize)value);
+    }
+
+    return false;
+}
 
 inline bool type_is_kind(const TypeTable *table, TypeId id, TypeKind kind) {
     assert(id != TYPE_ID_NONE);

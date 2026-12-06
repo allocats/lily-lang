@@ -17,6 +17,7 @@ void resolver_cannot_compare_types(Resolver *r, AstNode *node, TypeId expected, 
 void resolver_expected_int(Resolver *r, AstNode *node, TypeId found);
 void resolver_expected_unsigned_int(Resolver *r, AstNode *node, TypeId found);
 void resolver_type_is_not_comparable(Resolver *r, AstNode *node, TypeId found);
+void resolver_integer_cannot_fit_value(Resolver *r, AstNode *node, TypeId integer, i64 value);
 
 void resolver_initializer_is_not_constant(Resolver *r, AstNode *node, StringId name_id);
 
