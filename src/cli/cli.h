@@ -14,7 +14,11 @@ extern const char *ANSI_BOLD;
 extern const char *ANSI_RESET;
 
 void cli_init_ansi_codes(void);
+
+void cli_print_help(void);
+void cli_print_version(void);
 void cli_print_usage(const char *arg);
+
 void cli_print_home_error(const char *arg);
 
 [[deprecated("Use workspaces")]]

@@ -2,10 +2,11 @@
 #include "utils/macros.h"
 #include "utils/timer.h"
 #include "utils/types.h"
-#include "workspace/flags.h"
 
 #include <stdio.h>
 #include <unistd.h>
+
+#define LILY_VERSION "0.0.1"
 
 const char *ANSI_RED;
 const char *ANSI_GREEN;
@@ -41,6 +42,11 @@ void cli_init_ansi_codes(void) {
 void cli_print_usage(const char *arg) {
     fprintf(stderr, "%s: %serror:%s %sno input files%s\n", arg, ANSI_RED, ANSI_RESET, ANSI_BOLD, ANSI_RESET);
     fflush(stderr);
+}
+
+void cli_print_version(void) {
+    fprintf(stdout, "lily version %s\n", LILY_VERSION);
+    fflush(stdout);
 }
 
 void cli_print_home_error(const char *arg) {
@@ -81,5 +87,24 @@ void cli_print_workspace_stats(const Workspace *ws) {
     fprintf(stdout, "Linker time: %.6fs\n\n", linker_time);
     fprintf(stdout, "Total time: %.6fs\n\n", frontend_time + backend_time + linker_time);
 
+    fflush(stdout);
+}
+
+void cli_print_help(void) {
+    const char msg[] = {
+        "\n"
+        "Usage: lily [options] input_file.lily\n"
+        "\n"
+        "Options:\n"
+        "    -help          Print this message\n"
+        "    -version       Print the compiler version\n"
+        "    -release       Build an optimised release executable\n"
+        "    -static        Build a statically linked executable\n"
+        "    -emit-ir       Emit the LLVM IR for each file\n"
+        "    -verify-ir     Verify the LLVM IR before compiling the executable\n"
+        "\n"
+    };
+
+    fprintf(stdout, msg);
     fflush(stdout);
 }

@@ -1,6 +1,7 @@
 #ifndef LILY_WORKSPACE_H
 #define LILY_WORKSPACE_H
 
+#include "cli/types.h"
 #include "ids.h"
 #include "workspace/types.h"
 
@@ -25,6 +26,6 @@ void set_workspace_target_os(Workspace *ws, const TargetOS os);
 void set_workspace_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count);
 void add_source_file_to_workspace(Workspace *ws, const str8 path);
 
-bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count);
+CliResult workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count);
 
 #endif // !LILY_WORKSPACE_H

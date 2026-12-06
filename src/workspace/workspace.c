@@ -1,5 +1,7 @@
 #include "workspace/workspace.h"
 #include "ast/types.h"
+#include "cli/cli.h"
+#include "cli/types.h"
 #include "codegen/codegen.h"
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/types.h"
@@ -478,15 +480,20 @@ void add_source_file_to_workspace(Workspace *ws, const str8 path) {
     file_intern(&ws->file_interner, path);
 }
 
-bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count) {
+CliResult workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, const u32 arg_count) {
     LocalStringInterner *interner = &driver.local_string_interners[0];
 
     const StringId emit_ir_id   = local_string_intern_cstr(interner, "-emit-ir");
     const StringId verify_ir_id = local_string_intern_cstr(interner, "-verify-ir");
     const StringId release_id   = local_string_intern_cstr(interner, "-release");
     const StringId static_id    = local_string_intern_cstr(interner, "-static");
+    const StringId help_id      = local_string_intern_cstr(interner, "-help");
+    const StringId version_id   = local_string_intern_cstr(interner, "-version");
 
-    bool result = true;
+    CliResult result = CLI_OK;
+
+    bool print_help    = false;
+    bool print_version = false;
 
     for (u32 i = 0; i < arg_count; i += 1) {
         const str8 arg    = args[i];
@@ -494,7 +501,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
 
         if (arg.len < 2) {
             invalid_argument(arg);
-            result = false;
+            result = CLI_ERROR;
             continue;
         }
 
@@ -512,15 +519,29 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
             } else if (id == static_id) {
                 ws->options.flags |= WORKSPACE_FLAG_STATIC_BUILD;
                 continue;
+            } else if (id == help_id) {
+                if (result != CLI_ERROR) {
+                    print_help = true;
+                    result     = CLI_EXIT;
+                }
+
+                continue;
+            } else if (id == version_id) {
+                if (result != CLI_ERROR) {
+                    print_version = true;
+                    result        = CLI_EXIT;
+                }
+
+                continue;
             }
 
             invalid_argument(arg);
-            result = false;
+            result = CLI_ERROR;
             continue;
         } else {
             if (arg.len < 6) {
                 invalid_file(arg);
-                result = false;
+                result = CLI_ERROR;
                 continue;
             }
 
@@ -528,7 +549,7 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
 
             if (strncmp(extension_ptr, ".lily", 5) != 0) {
                 invalid_file(arg);
-                result = false;
+                result = CLI_ERROR;
                 continue;
             }
 
@@ -546,7 +567,17 @@ bool workspace_parse_command_line_arguments(Workspace *ws, const str8 *args, con
     arena_reset(&driver.scratch_arena);
 
     if (failed_to_intern_file) {
-        result = false;
+        result = CLI_ERROR;
+    }
+
+    if (result != CLI_ERROR) {
+        if (print_help) {
+            cli_print_help();
+        }
+
+        if (print_version) {
+            cli_print_version();
+        }
     }
 
     return result;

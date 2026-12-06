@@ -54,7 +54,9 @@ i32 main(i32 argc, char **argv) {
         };
     }
 
-    if (!workspace_parse_command_line_arguments(driver.default_workspace, args, arg_count)) {
+    CliResult cli_result = workspace_parse_command_line_arguments(driver.default_workspace, args, arg_count);
+
+    if (cli_result == CLI_ERROR) {
         for (u8 i = 0; i < driver.local_diagnostic_engine_count; i += 1) {
             diagnostics_print(&driver.local_diagnostic_engines[i]);
         }
@@ -70,6 +72,14 @@ i32 main(i32 argc, char **argv) {
         printf("\n%s%s%s:%s compiler %sfailed%s\n", ANSI_BOLD, ANSI_RED, argv[0], ANSI_RESET, ANSI_BOLD, ANSI_RESET);
 
         return 1;
+    } else if (cli_result == CLI_EXIT) {
+        driver_destroy(&driver);
+
+        if (__args_stack_allocation != args) {
+            lily_free(args);
+        }
+
+        return 0;
     }
 
     if (__args_stack_allocation != args) {
