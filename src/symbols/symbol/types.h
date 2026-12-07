@@ -71,6 +71,8 @@ typedef struct {
         SymbolVariable variable_symbol;
 
         SymbolType type_symbol;
+
+        SymbolBuiltin builtin_symbol;
     } as;
 } __attribute__((aligned(64))) Symbol;
 

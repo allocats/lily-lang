@@ -5,6 +5,7 @@
 #include "types/builtins/types.h"
 #include "types/entries/kinds.h"
 #include "types/table/types.h"
+#include "workspace/types.h"
 
 bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value);
 
@@ -22,5 +23,7 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
 bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs, TypeId rhs);
 
 bool type_can_cast_to(TypeTable *table, BuiltinTypeIds *builtins, TypeId from, TypeId to);
+
+ScopeId type_get_scope_id(Workspace *ws, const Type *type);
 
 #endif // !LILY_TYPES_ENTRIES_H

@@ -250,6 +250,8 @@ void compile_workspace(Workspace *ws) {
         &ws->builtin_types
     );
 
+    builtin_scopes_init(ws);
+
     if (!resolve_symbols(ws)) {
         timer_end(&ws->frontend_timer);
         return;

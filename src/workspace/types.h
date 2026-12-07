@@ -157,10 +157,11 @@ typedef struct {
      *
      * NOTE: this might be removed or moved
      *
-     * Shorthand for primitive types
+     * Builtin types and their scopes 
      *
      */
     BuiltinTypeIds builtin_types;
+    BuiltinScopeIds builtin_scopes;
 
     /*
      *

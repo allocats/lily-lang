@@ -5,7 +5,13 @@
 
 #include <stdarg.h>
 
-//X(variadic, "...", 0, 0)
+typedef enum {
+    BUILTIN_ARRAY_LENGTH,
+} BuiltinKind;
+
+typedef struct {
+    ScopeId array_members;
+} BuiltinScopeIds;
 
 typedef struct {
     char *ptr;

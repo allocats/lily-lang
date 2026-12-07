@@ -37,6 +37,9 @@ TypeId symbol_get_type(GlobalSymbolTable *table, SymbolId id) {
     case SYMBOL_VARIANT:
         return symbol.as.variant_symbol.type_id;
 
+    case SYMBOL_BUILTIN:
+        return symbol.as.builtin_symbol.type_id;
+
     case SYMBOL_IMPORT:
         UNREACHABLE("Found import O_O");
     }

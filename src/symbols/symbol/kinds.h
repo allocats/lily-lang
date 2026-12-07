@@ -3,7 +3,9 @@
 
 #include "ids.h"
 #include "resolver_stack/types.h"
+#include "types/builtins/types.h"
 #include "utils/types.h"
+#include <stddef.h>
 
 /*
  *
@@ -12,6 +14,7 @@
 */
 
 #define SYMBOLS(X)      \
+    X(SYMBOL_BUILTIN)   \
     X(SYMBOL_ENUM)      \
     X(SYMBOL_ERROR)     \
     X(SYMBOL_FIELD)     \
@@ -156,5 +159,16 @@ typedef struct {
 
     u32 local_index;
 } SymbolVariable;
+
+/*
+ *
+ * Builtins
+ *
+ */
+
+typedef struct {
+    BuiltinKind kind;
+    TypeId type_id;
+} SymbolBuiltin;
 
 #endif // !LILY_SYMBOLS_SYMBOL_KINDS_H

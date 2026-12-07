@@ -682,6 +682,8 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
 }
 
 static TypeId resolve_member_access(Resolver *r, AstNode *node, TypeId expected_type) {
+    UNUSED(expected_type);
+
     SymbolId id = resolve_symbol_from_identifier(r, node);
 
     if (id == GLOBAL_SYMBOL_ID_NONE) {
@@ -745,8 +747,9 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
         return TYPE_ID_NONE;
     }
 
-    if (!type_is_unsigned_int(r->builtin_types, index_expr_type)) {
-        resolver_expected_unsigned_int(r, index_expr_node, index_expr_type);
+    if (!type_is_int(r->builtin_types, index_expr_type)) {
+        resolver_expected_int(r, index_expr_node, index_expr_type);
+        return TYPE_ID_NONE;
     }
 
     CompileTimeValue comptime_value = interpreter_eval_node(&r->ws->interpreter, r->file, node->as.index.index_expr);
@@ -1403,6 +1406,8 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
 
         const SymbolKind kind = object_symbol->kind;
 
+        Type *type = null;
+
         if (kind == SYMBOL_VARIABLE || kind == SYMBOL_PARAMETER || kind == SYMBOL_FIELD) {
             TypeId type_id = symbol_get_type(r->symbol_table, object_id);
 
@@ -1412,7 +1417,7 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
 
             object_node->resolved_type_id = type_id;
 
-            const Type *type = &r->type_table->entries[type_id];
+            type = &r->type_table->entries[type_id];
 
             /*
              *
@@ -1423,35 +1428,7 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
                 type = &r->type_table->entries[type->as.pointer_type.pointee_id];
             }
 
-            const SymbolId type_symbol_id = type->symbol_id;
-
-            if (type_symbol_id == GLOBAL_SYMBOL_ID_NONE) {
-                DiagnosticEngine *engine = &driver.global_diagnostic_engine;
-
-                str8 msg  = DIAGNOSTIC_ALLOC_MSG(engine);
-                str8 name = r->interner->entries[object_symbol->name_id].str;
-
-                snprintf(msg.ptr, msg.len, "'%.*s' has no member scope", STR8_FMT(name));
-
-                diagnostic_add_token_span(
-                    engine,
-                    r->file,
-                    DIAG_ERROR,
-                    object_node->tokens,
-                    msg.ptr,
-                    "type is not a structure"
-                );
-
-                return GLOBAL_SYMBOL_ID_NONE;
-            }
-
-            if (!resolve_symbol(r->ws, type_symbol_id)) {
-                return GLOBAL_SYMBOL_ID_NONE;
-            }
-
-            object_symbol = &r->symbol_table->symbols[type_symbol_id];
-
-            object_scope_id = symbol_get_members_scope(&r->symbol_table->symbols[type_symbol_id]);
+            object_scope_id = type_get_scope_id(r->ws, type);
         } else {
             object_scope_id = symbol_get_members_scope((Symbol *)object_symbol);
         }
@@ -1504,6 +1481,18 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
             );
 
             return GLOBAL_SYMBOL_ID_NONE;
+        }
+
+        const Symbol *member_symbol = resolver_get_symbol(r, member_id);
+
+        if (member_symbol->kind == SYMBOL_BUILTIN) {
+            if (member_symbol->as.builtin_symbol.kind == BUILTIN_ARRAY_LENGTH) {
+                u64 length = type->as.array_type.size;
+
+                node->kind                  = AST_LITERAL;
+                node->as.literal.kind       = LITERAL_INTEGER;
+                node->as.literal.as.integer = length;
+            }
         }
 
         object_node->resolved_symbol_id = object_id;

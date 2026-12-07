@@ -1,8 +1,12 @@
 #include "types/entries/entries.h"
 #include "ids.h"
+#include "symbols/resolve/resolve.h"
+#include "symbols/symbol/symbol.h"
 #include "types/builtins/types.h"
 #include "types/entries/kinds.h"
+#include "utils/macros.h"
 #include "utils/types.h"
+#include "workspace/types.h"
 #include <assert.h>
 
 #define CHECK(ty, value) \
@@ -264,6 +268,8 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
 }
 
 bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs, TypeId rhs) {
+    UNUSED(table);
+
     if (lhs == TYPE_ID_NONE || rhs == TYPE_ID_NONE) {
         return false;
     }
@@ -285,4 +291,25 @@ bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
     }
 
     return false;
+}
+
+ScopeId type_get_scope_id(Workspace *ws, const Type *type) {
+    switch (type->kind) {
+    case TYPE_ARRAY:
+        return ws->builtin_scopes.array_members;
+
+    default: {
+        SymbolId id = type->symbol_id;
+
+        if (id == GLOBAL_SYMBOL_ID_NONE) {
+            return GLOBAL_SCOPE_ID_NONE;
+        }
+
+        if (!resolve_symbol(ws, id)) {
+            return GLOBAL_SCOPE_ID_NONE;
+        }
+
+        return symbol_get_members_scope(&ws->global_symbol_table.symbols[id]);
+    }
+    }
 }

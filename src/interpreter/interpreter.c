@@ -815,7 +815,10 @@ static inline AstNode *get_node(Interpreter *interpreter, AstNodeId id) {
 
 static inline CompileTimeValue *stack_get_slot(Interpreter *interpreter, u32 local_index) {
     CallStack *call_stack = &interpreter->call_stack;
-    assert(call_stack->frame_top > 0);
+
+    if (call_stack->frame_top <= 0) {
+        return null;
+    }
 
     u32 index = call_stack->frames[call_stack->frame_top - 1].stack_base + local_index;
     assert(index < call_stack->stack_top);
