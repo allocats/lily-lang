@@ -1298,7 +1298,10 @@ TypeId resolve_block(Resolver *r, AstNodeId id, TypeId expected_type) {
         }
 
         case AST_FOR_LOOP: {
-            UNREACHABLE("Need to implement for loop");
+            if (resolve_for_loop(r, stmt, expected_type) == TYPE_ID_NONE) {
+                result = false;
+            }
+
             break;
         }
 

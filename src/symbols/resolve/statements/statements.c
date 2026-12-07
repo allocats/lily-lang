@@ -329,3 +329,69 @@ TypeId resolve_while_loop(Resolver *r, AstNode *node, TypeId expected_type) {
 
     return block_type;
 }
+
+/*
+ *  ==============================
+ *
+ *            For Loop
+ *
+ *  ==============================
+ */
+
+TypeId resolve_for_loop(Resolver *r, AstNode *node, TypeId expected_type) {
+    assert(node->kind == AST_FOR_LOOP);
+
+    AstNodeId init_id = node->as.for_loop.init;
+    AstNodeId cond_id = node->as.for_loop.cond;
+    AstNodeId step_id = node->as.for_loop.step;
+
+    if (init_id == AST_NODE_ID_NONE || cond_id == AST_NODE_ID_NONE || step_id == AST_NODE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    AstNode *init_node = &r->file->ast.nodes[init_id];
+    AstNode *cond_node = &r->file->ast.nodes[cond_id];
+    AstNode *step_node = &r->file->ast.nodes[step_id];
+
+    resolver_enter_scope(r);
+
+    if (!resolve_variable_declaration(r, init_node)) {
+        return TYPE_ID_NONE;
+    }
+
+    TypeId type_hint = init_node->resolved_type_id;
+
+    if (type_hint == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    TypeId cond_type = resolve_expression(r, cond_node, type_hint);
+
+    if (cond_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (cond_type != r->builtin_types.type_bool) {
+        resolver_mismatched_types(r, cond_node, r->builtin_types.type_bool, cond_type);
+
+        return TYPE_ID_NONE;
+    }
+
+    TypeId step_type = resolve_expression(r, step_node, type_hint);
+
+    if (step_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (step_type != type_hint) {
+        resolver_mismatched_types(r, step_node, type_hint, step_type);
+
+        return TYPE_ID_NONE;
+    }
+
+    TypeId block_type = resolve_block(r, node->as.for_loop.body, expected_type);
+
+    resolver_exit_scope(r);
+
+    return block_type;
+}

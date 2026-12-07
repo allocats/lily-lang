@@ -24,6 +24,9 @@ static BlockResult codegen_if_statement(CodegenCtx *ctx, const AstNode *node);
 // ====== While Loop =======
 static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node);
 
+// ====== For Loop =======
+static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node);
+
 /* 
  *
  * ==================================
@@ -67,6 +70,14 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
 
             if (result == BLOCK_ERROR || result == BLOCK_TERMINATED) {
                 return result;
+            }
+
+            break;
+        }
+
+        case AST_FOR_LOOP: {
+            if (!codegen_for_loop(ctx, statement_node)) {
+                return BLOCK_ERROR;
             }
 
             break;
@@ -434,6 +445,107 @@ static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
 
     // ==== merge ====
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, merge_block);
+    ctx->current_block = merge_block;
+
+    ctx->control_flow_condition = previous_control_flow_condition_block;
+    ctx->control_flow_merge     = previous_control_flow_merge_block;
+
+    return true;
+}
+
+/* 
+ *
+ * =============================
+ *
+ *           For Loops
+ *
+ * =============================
+ * 
+ */
+
+static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node) {
+    assert(node->kind == AST_FOR_LOOP);
+
+    AstNode *init_node = &ctx->file->ast.nodes[node->as.for_loop.init];
+    AstNode *cond_node = &ctx->file->ast.nodes[node->as.for_loop.cond];
+    AstNode *step_node = &ctx->file->ast.nodes[node->as.for_loop.step];
+    AstNode *body_node = &ctx->file->ast.nodes[node->as.for_loop.body];
+
+    // ==== blocks ====
+    LLVMBasicBlockRef init_block  = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "for.init");
+    LLVMBasicBlockRef cond_block  = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "for.cond");
+    LLVMBasicBlockRef step_block  = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "for.step");
+    LLVMBasicBlockRef body_block  = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "for.body");
+    LLVMBasicBlockRef merge_block = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "for.merge");
+
+    // ==== cfg blocks ====
+    LLVMBasicBlockRef previous_control_flow_condition_block = ctx->control_flow_condition;
+    LLVMBasicBlockRef previous_control_flow_merge_block     = ctx->control_flow_merge;
+
+    ctx->control_flow_condition = step_block;
+    ctx->control_flow_merge     = merge_block;
+
+    // ==== initializer ====
+    LLVMBuildBr(ctx->llvm_builder, init_block);
+    LLVMPositionBuilderAtEnd(ctx->llvm_builder, init_block);
+
+    ctx->current_block = init_block;
+
+    if (!codegen_variable_declaration(ctx, init_node)) {
+        return false;
+    }
+
+    // ==== condition ====
+    LLVMBuildBr(ctx->llvm_builder, cond_block);
+    LLVMPositionBuilderAtEnd(ctx->llvm_builder, cond_block);
+
+    ctx->current_block = cond_block;
+
+    LLVMValueRef condition = codegen_expression(ctx, cond_node);
+
+    if (!condition) {
+        return false;
+    }
+
+    LLVMBuildCondBr(ctx->llvm_builder, condition, body_block, merge_block);
+
+    // ==== step ====
+    LLVMPositionBuilderAtEnd(ctx->llvm_builder, step_block);
+
+    ctx->current_block = step_block;
+
+    LLVMValueRef step = codegen_expression(ctx, step_node);
+
+    if (!step) {
+        return null;
+    }
+
+    LLVMBuildBr(ctx->llvm_builder, cond_block);
+
+    // ==== body ====
+    LLVMPositionBuilderAtEnd(ctx->llvm_builder, body_block);
+
+    ctx->current_block = body_block;
+
+    // Redundant defer stack for deferring inside of the loop for `continue` and `break`!
+    ctx->control_flow_defer_stack = defer_context_enter(ctx);
+
+    BlockResult body_result = codegen_block(ctx, body_node);
+
+    // Every enter needs an exit;
+    defer_context_exit(ctx);
+
+    if (body_result == BLOCK_ERROR) {
+        return false;
+    }
+
+    if (body_result == BLOCK_NOT_TERMINATED) {
+        LLVMBuildBr(ctx->llvm_builder, step_block);
+    }
+
+    // ==== merge ====
+    LLVMPositionBuilderAtEnd(ctx->llvm_builder, merge_block);
+
     ctx->current_block = merge_block;
 
     ctx->control_flow_condition = previous_control_flow_condition_block;
