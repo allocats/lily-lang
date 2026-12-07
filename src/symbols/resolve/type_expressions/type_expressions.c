@@ -273,6 +273,12 @@ static TypeId resolve_array_type(Resolver *r, AstTypeArray type) {
 
     AstNode *size_expr_node = &r->file->ast.nodes[type.size_expr];
 
+    TypeId type_id = resolve_expression(r, size_expr_node, r->builtin_types.type_usize);
+
+    if (type_id == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
     CompileTimeValue value = interpreter_eval_node(&r->ws->interpreter, r->file, type.size_expr);
 
     if (value.kind == COMPILE_TIME_ERROR) {

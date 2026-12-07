@@ -169,5 +169,5 @@ void builtin_scopes_init(Workspace *ws) {
     symbol->kind                      = SYMBOL_BUILTIN;
     symbol->state                     = RESOLVE_RESOLVED;
     symbol->as.builtin_symbol.kind    = BUILTIN_ARRAY_LENGTH;
-    symbol->as.builtin_symbol.type_id = ws->builtin_types.type_usize;
+    symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
 }
