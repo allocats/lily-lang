@@ -635,6 +635,7 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
     case TYPE_STRUCT: {
         // ===== Struct type =====
         LLVMTypeRef struct_type = type_to_llvm_type(type_id);
+        bool struct_is_large    = type_is_large(ctx, struct_type);
 
         const SymbolId symbol_id = node->resolved_symbol_id;
         const Symbol *symbol     = &ctx->ws->global_symbol_table.symbols[symbol_id];
@@ -680,6 +681,48 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
             }
 
             values[field_index] = expression_value;
+        }
+
+        if (struct_is_large) {
+            u64 struct_alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, struct_type);
+            u64 struct_size      = LLVMABISizeOfType(ctx->llvm_data_target, struct_type);
+
+            // ==== allocate slot for literal ====
+            LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
+
+            LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, struct_type, "");
+            LLVMSetAlignment(address, struct_alignment);
+
+            LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+
+            // ==== zero initialize the struct literal ====
+            LLVMValueRef zero      = LLVMConstInt(LLVMInt8TypeInContext(ctx->llvm_ctx), 0, 0);
+            LLVMValueRef zero_size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), struct_size, 0);
+            LLVMBuildMemSet(ctx->llvm_builder, address, zero, zero_size, struct_alignment);
+
+            for (u32 i = 0; i < field_count; i += 1) {
+                if (values[i] == null) {
+                    continue;
+                }
+
+                LLVMValueRef field_address = LLVMBuildStructGEP2(ctx->llvm_builder, struct_type, address, i, "");
+
+                if (type_is_large(ctx, types[i])) {
+                    u64 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, types[i]);
+                    u64 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, types[i]);
+
+                    LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+                    LLVMBuildMemMove(ctx->llvm_builder, field_address, alignment, values[i], alignment, size);
+                } else {
+                    LLVMBuildStore(ctx->llvm_builder, values[i], field_address);
+                }
+            }
+
+            lily_free(types);
+            lily_free(values);
+
+            return address;
         }
 
         for (u32 i = 0; i < field_count; i += 1) {
