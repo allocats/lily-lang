@@ -226,6 +226,7 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
     u32 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
+    u32 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, type);
 
     if (node->flags & AST_FLAG_FOREIGN) {
         str8 str = ctx->ws->global_string_interner.entries[node->as.variable_decl.name].str;
@@ -260,10 +261,16 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
             return false;
         }
 
-        LLVMBuildStore(ctx->llvm_builder, value, address);
-    } else {
-        u64 abi_size = LLVMABISizeOfType(ctx->llvm_data_target, type);
+        if (abi_size >= 128) {
+            LLVMTypeRef i64_type = type_to_llvm_type(ctx->ws->builtin_types.type_i64);
 
+            LLVMValueRef size = LLVMConstInt(i64_type, abi_size, 0);
+
+            return LLVMBuildMemMove(ctx->llvm_builder, address, alignment, value, alignment, size);
+        } else {
+            LLVMBuildStore(ctx->llvm_builder, value, address);
+        }
+    } else {
         if (abi_size >= 128) {
             LLVMTypeRef i8_type  = type_to_llvm_type(ctx->ws->builtin_types.type_i8);
             LLVMTypeRef i64_type = type_to_llvm_type(ctx->ws->builtin_types.type_i64);

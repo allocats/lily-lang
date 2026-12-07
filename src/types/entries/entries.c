@@ -117,6 +117,14 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
         return table->entries[lhs].as.pointer_type.pointee_id == builtins->type_void || table->entries[rhs].as.pointer_type.pointee_id == builtins->type_void;
     }
 
+    if (type_is_kind(table, lhs, TYPE_POINTER) && rhs == builtins->type_string) {
+        return true;
+    }
+
+    if (type_is_kind(table, rhs, TYPE_POINTER) && lhs == builtins->type_string) {
+        return true;
+    }
+
     u32 lhs_size = table->entries[lhs].size;
     u32 rhs_size = table->entries[rhs].size;
 

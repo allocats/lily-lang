@@ -169,3 +169,15 @@ inline bool type_is_string(CodegenCtx *ctx, TypeId id) {
 inline u32 type_get_alignment(CodegenCtx *ctx, TypeId id) {
     return ctx->ws->type_table.entries[id].alignment;
 }
+
+bool type_is_large(CodegenCtx *ctx, LLVMTypeRef type) {
+    LLVMTypeKind kind = LLVMGetTypeKind(type);
+
+    if (kind != LLVMArrayTypeKind && kind != LLVMStructTypeKind) {
+        return false;
+    }
+
+    u64 size = LLVMABISizeOfType(ctx->llvm_data_target, type);
+
+    return size >= 128;
+}

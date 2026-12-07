@@ -100,7 +100,13 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
             parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
             parameter_types[paramter_index++] = type_to_llvm_type(ctx->ws->builtin_types.type_usize);
         } else {
-            parameter_types[paramter_index++] = type_to_llvm_type(parameter_type_id);
+            LLVMTypeRef type = type_to_llvm_type(parameter_type_id);
+
+            if (type_is_large(ctx, type)) {
+                parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
+            } else {
+                parameter_types[paramter_index++] = type;
+            }
         }
     }
 
@@ -220,7 +226,18 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
         } else {
             LLVMValueRef parameter_value = LLVMGetParam(function, parameter_index++);
 
-            LLVMBuildStore(ctx->llvm_builder, parameter_value, parameter_address);
+            LLVMTypeRef type = type_to_llvm_type(parameter_type_id);
+
+            if (type_is_large(ctx, type)) {
+                u64 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
+                u64 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, type);
+
+                LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+                LLVMBuildMemMove(ctx->llvm_builder, parameter_address, alignment, parameter_value, alignment, size);
+            } else {
+                LLVMBuildStore(ctx->llvm_builder, parameter_value, parameter_address);
+            }
         }
     }
 

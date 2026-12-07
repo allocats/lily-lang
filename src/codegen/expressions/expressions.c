@@ -214,6 +214,10 @@ static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node) {
 
         LLVMTypeRef type = type_to_llvm_type(symbol->as.variable_symbol.type_id);
 
+        if (type_is_large(ctx, type)) {
+            return address;
+        }
+
         return LLVMBuildLoad2(ctx->llvm_builder, type, address, "");
     }
 
@@ -226,6 +230,10 @@ static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node) {
         assert(address != null);
 
         LLVMTypeRef type = type_to_llvm_type(symbol->as.parameter_symbol.type_id);
+
+        if (type_is_large(ctx, type)) {
+            return address;
+        }
 
         return LLVMBuildLoad2(ctx->llvm_builder, type, address, "");
     }
@@ -704,6 +712,7 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         // ===== Union type =====
         LLVMTypeRef union_type   = type_to_llvm_type(type_id);
         u32 union_type_alignment = type_get_alignment(ctx, node->resolved_type_id);
+        bool union_is_large      = type_is_large(ctx, union_type);
 
         const AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[0];
         const AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
@@ -713,13 +722,16 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         const AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
         const AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
 
+        LLVMTypeRef expression_type = type_to_llvm_type(expression_node->resolved_type_id);
+        bool expression_is_large    = type_is_large(ctx, expression_type);
+
         LLVMValueRef value = codegen_expression(ctx, expression_node);
 
         if (!value) {
             return null;
         }
 
-        if (LLVMIsNull(value)) {
+        if (!union_is_large && !expression_is_large && LLVMIsNull(value)) {
             return LLVMConstNull(union_type);
         }
 
@@ -734,14 +746,36 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
 
         // ===== zero initialise the whole byte array =====
-        LLVMValueRef zero_initialiser = LLVMBuildStore(ctx->llvm_builder, LLVMConstNull(union_type), address);
-        LLVMSetAlignment(zero_initialiser, union_type_alignment);
+        if (union_is_large) {
+            u64 abi_size = LLVMABISizeOfType(ctx->llvm_data_target, union_type);
+
+            LLVMValueRef zero = LLVMConstInt(LLVMInt8TypeInContext(ctx->llvm_ctx), 0, 0);
+            LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+            LLVMBuildMemSet(ctx->llvm_builder, address, zero, size, union_type_alignment);
+        } else {
+            LLVMValueRef zero_initialiser = LLVMBuildStore(ctx->llvm_builder, LLVMConstNull(union_type), address);
+            LLVMSetAlignment(zero_initialiser, union_type_alignment);
+        }
 
         // ===== the actual value =====
-        LLVMValueRef initialiser = LLVMBuildStore(ctx->llvm_builder, value, address);
-        LLVMSetAlignment(initialiser, union_type_alignment);
+        if (expression_is_large) {
+            u64 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, expression_type);
+            u64 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, expression_type);
+
+            LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+            LLVMBuildMemMove(ctx->llvm_builder, address, alignment, value, alignment, size);
+        } else {
+            LLVMValueRef initialiser = LLVMBuildStore(ctx->llvm_builder, value, address);
+            LLVMSetAlignment(initialiser, union_type_alignment);
+        }
 
         // ===== union literal =====
+        if (union_is_large) {
+            return address;
+        }
+
         LLVMValueRef result = LLVMBuildLoad2(ctx->llvm_builder, union_type, address, "");
         LLVMSetAlignment(result, union_type_alignment);
 
@@ -887,6 +921,17 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
 
         LLVMValueRef value = codegen_expression(ctx, rhs);
         assert(value != null);
+
+        LLVMTypeRef type = type_to_llvm_type(rhs->resolved_type_id);
+
+        if (type_is_large(ctx, type)) {
+            u64 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
+            u64 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, type);
+
+            LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+            return LLVMBuildMemMove(ctx->llvm_builder, address, alignment, value, alignment, size);
+        }
 
         return LLVMBuildStore(ctx->llvm_builder, value, address);
     }
