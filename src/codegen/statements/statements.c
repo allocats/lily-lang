@@ -7,9 +7,11 @@
 #include "codegen/types/types.h"
 #include "ids.h"
 #include "utils/macros.h"
+#include "utils/types.h"
 
 #include <assert.h>
 #include <llvm-c/Core.h>
+#include <llvm-c/Target.h>
 #include <llvm-c/Types.h>
 
 // ====== Returns ======
@@ -223,10 +225,17 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
 
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
+    u32 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
+
     if (node->flags & AST_FLAG_FOREIGN) {
+        str8 str = ctx->ws->global_string_interner.entries[node->as.variable_decl.name].str;
+
         LLVMValueRef foreign_variable = LLVMAddGlobal(ctx->llvm_module, type, "");
-        LLVMSetInitializer(foreign_variable, null);
+        LLVMSetValueName2(foreign_variable, str.ptr, str.len);
         LLVMSetLinkage(foreign_variable, LLVMExternalLinkage);
+
+        ctx->symbol_map[node->resolved_symbol_id] = foreign_variable;
+
         return true;
     }
 
@@ -234,7 +243,7 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
 
     LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, type, "");
-    LLVMSetAlignment(address, type_get_alignment(ctx, node->resolved_type_id));
+    LLVMSetAlignment(address, alignment);
 
     ctx->symbol_map[node->resolved_symbol_id] = address;
 
@@ -253,13 +262,25 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
 
         LLVMBuildStore(ctx->llvm_builder, value, address);
     } else {
-        LLVMValueRef zero_initializer = LLVMConstNull(type);
+        u64 abi_size = LLVMABISizeOfType(ctx->llvm_data_target, type);
 
-        if (zero_initializer == null) {
-            return false;
+        if (abi_size >= 128) {
+            LLVMTypeRef i8_type  = type_to_llvm_type(ctx->ws->builtin_types.type_i8);
+            LLVMTypeRef i64_type = type_to_llvm_type(ctx->ws->builtin_types.type_i64);
+
+            LLVMValueRef zero = LLVMConstInt(i8_type, 0, 0);
+            LLVMValueRef size = LLVMConstInt(i64_type, abi_size, 0);
+
+            LLVMBuildMemSet(ctx->llvm_builder, address, zero, size, alignment);
+        } else {
+            LLVMValueRef zero_initializer = LLVMConstNull(type);
+
+            if (zero_initializer == null) {
+                return false;
+            }
+
+            LLVMBuildStore(ctx->llvm_builder, zero_initializer, address);
         }
-
-        LLVMBuildStore(ctx->llvm_builder, zero_initializer, address);
     }
 
     return true;

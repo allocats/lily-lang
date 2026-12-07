@@ -8,3 +8,5 @@ fopen  :: foreign fn(path: *u8, mode: *u8) -> *void;
 fclose :: foreign fn(file: *void) -> i32;
 fread  :: foreign fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize;
 fwrite :: foreign fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize;
+
+fgets :: foreign fn(buffer: *u8, size: i32, file: *void) -> *u8;

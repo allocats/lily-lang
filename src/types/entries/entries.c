@@ -71,7 +71,7 @@ inline bool type_is_kind(const TypeTable *table, TypeId id, TypeKind kind) {
 
 inline bool type_is_int(BuiltinTypeIds builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_u8 && id <= builtins.type_isize);
+    return (id >= builtins.type_u8 && id <= builtins.type_isize) || (id == builtins.type_char);
 }
 
 inline bool type_is_signed_int(BuiltinTypeIds builtins, TypeId id) {
@@ -81,7 +81,7 @@ inline bool type_is_signed_int(BuiltinTypeIds builtins, TypeId id) {
 
 inline bool type_is_unsigned_int(BuiltinTypeIds builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_u8 && id <= builtins.type_usize);
+    return (id >= builtins.type_u8 && id <= builtins.type_usize) || (id == builtins.type_char);
 }
 
 inline bool type_is_float(BuiltinTypeIds builtins, TypeId id) {
