@@ -69,7 +69,7 @@ The docs can be found [here](https://github.com/allocats/lily-lang/blob/main/DOC
 
 ## Compiler Speed
 
-I love fast software and hate slow software, so I am always trying to make it fast. On a benchmark of 1 million `println()` calls (very good test QwQ) spread across 140 files *lily* was able to compile it all in under a second on my hardware (mid).
+I love fast software and hate slow software, I am always trying to make the code I write faster and better, but I am still a student. On a benchmark of 1 million `println()` calls (very good test QwQ) spread across 140 files *lily* was able to compile it all in under a second on my hardware (mid).
 
 ```
 Stats for Workspace 0 ("Lily Program")
