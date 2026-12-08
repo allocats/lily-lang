@@ -13,6 +13,8 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
 
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
+    LLVMValueRef variable = LLVMAddGlobal(ctx->llvm_module, type, "");
+
     LLVMValueRef value = LLVMConstNull(type);
 
     if (node->as.variable_decl.init_expr != AST_NODE_ID_NONE) {
@@ -24,11 +26,9 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
         if (!value) {
             return false;
         }
+
+        LLVMSetInitializer(variable, value);
     }
-
-    LLVMValueRef variable = LLVMAddGlobal(ctx->llvm_module, type, "");
-
-    LLVMSetInitializer(variable, value);
 
     if (node->flags & AST_FLAG_FOREIGN) {
         LLVMSetLinkage(variable, LLVMExternalLinkage);
