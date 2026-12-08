@@ -53,6 +53,8 @@ i32 linker_run(Workspace *ws) {
 
     args[arg_count++] = "-fuse-ld=lld";
     args[arg_count++] = threads_arg;
+    args[arg_count++] = "-ffunction-sections";
+    args[arg_count++] = "-fdata-sections";
     args[arg_count++] = "-Wl,--gc-sections";
     args[arg_count++] = "-Wl,-z,now";
     args[arg_count++] = "-Wl,-z,relro";

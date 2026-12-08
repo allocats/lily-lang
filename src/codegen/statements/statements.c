@@ -1,6 +1,7 @@
 #include "codegen/statements/statements.h"
 #include "ast/kinds.h"
 #include "ast/types.h"
+#include "codegen/debug_info/debug.h"
 #include "codegen/defers/defers.h"
 #include "codegen/expressions/expressions.h"
 #include "codegen/types.h"
@@ -42,11 +43,15 @@ static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node);
 BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
     assert(node->kind == AST_BLOCK);
 
+    LLVMMetadataRef llvm_debug_scope = debug_context_enter_scope(ctx->debug_ctx, node->tokens.start);
+
     defer_context_enter(ctx);
 
     for (u32 i = 0; i < node->as.block.statements.count; i += 1) {
         const AstNodeId statement_id  = node->as.block.statements.ids[i];
         const AstNode *statement_node = &ctx->file->ast.nodes[statement_id];
+
+        debug_context_create_statement(ctx, statement_node);
 
         switch (statement_node->kind) {
         case AST_NO_OP: {
@@ -105,6 +110,8 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
             LLVMBuildBr(ctx->llvm_builder, ctx->control_flow_merge);
             defer_context_exit(ctx);
 
+            debug_context_exit_scope(ctx->debug_ctx, llvm_debug_scope);
+
             return BLOCK_TERMINATED;
         }
 
@@ -115,6 +122,8 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
 
             LLVMBuildBr(ctx->llvm_builder, ctx->control_flow_condition);
             defer_context_exit(ctx);
+
+            debug_context_exit_scope(ctx->debug_ctx, llvm_debug_scope);
 
             return BLOCK_TERMINATED;
         }
@@ -138,6 +147,9 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
         case AST_RETURN_STMT: {
             if (codegen_return_statement(ctx, statement_node)) {
                 defer_context_exit(ctx);
+
+                debug_context_exit_scope(ctx->debug_ctx, llvm_debug_scope);
+
                 return BLOCK_TERMINATED;
             }
 
@@ -154,6 +166,8 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
     }
 
     defer_context_exit(ctx);
+
+    debug_context_exit_scope(ctx->debug_ctx, llvm_debug_scope);
 
     return BLOCK_NOT_TERMINATED;
 }
@@ -293,6 +307,8 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
             LLVMBuildStore(ctx->llvm_builder, zero_initializer, address);
         }
     }
+
+    debug_context_create_variable(ctx, node, address, alignment);
 
     return true;
 }

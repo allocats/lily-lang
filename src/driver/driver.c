@@ -108,6 +108,9 @@ void driver_init(Driver *driver, const char *home) {
     driver->codegen_contexts      = lily_aligned_alloc(alignof(CodegenCtx), sizeof(CodegenCtx) * thread_count);
     driver->codegen_context_count = thread_count;
 
+    driver->debug_contexts      = lily_aligned_alloc(alignof(DebugCtx), sizeof(DebugCtx) * thread_count);
+    driver->debug_context_count = thread_count;
+
     /*
      *
      * for each thread there exists a string interner attached to said thread
@@ -163,6 +166,7 @@ void driver_destroy(Driver *driver) {
     threadpool_destroy(&driver->thread_pool);
 
     lily_free(driver->codegen_contexts);
+    lily_free(driver->debug_contexts);
 
     /*
      *

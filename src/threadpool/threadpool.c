@@ -92,6 +92,7 @@ void threadpool_init(Driver *driver, u32 count) {
             .symbol_table      = &driver->local_symbol_tables[i],
             .diagnostic_engine = &driver->local_diagnostic_engines[i],
             .codegen_ctx       = &driver->codegen_contexts[i],
+            .debug_ctx         = &driver->debug_contexts[i],
         };
 
         pthread_create(&pool->threads[i], null, threadpool_worker, ctx);
