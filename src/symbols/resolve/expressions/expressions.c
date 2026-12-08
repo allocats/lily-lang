@@ -25,6 +25,7 @@
 #include "types/entries/kinds.h"
 #include "types/table/table.h"
 #include "utils/macros.h"
+#include "workspace/types.h"
 
 #include <assert.h>
 #include <pthread.h>
@@ -675,6 +676,14 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
             resolver_mismatched_types(r, node, expected_type, return_type_id);
 
             return TYPE_ID_NONE;
+        }
+    }
+
+    if (callee_symbol->name_id == global_string_intern_cstr(r->interner, "assert")) {
+        if (r->ws->options.optimisation_level & OPT_RELEASE) {
+            node->kind = AST_NO_OP;
+
+            return r->builtin_types.type_void;
         }
     }
 

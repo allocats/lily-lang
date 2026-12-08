@@ -15,6 +15,7 @@
 
 #define AST(X)                           \
     X(AST_ERROR)                         \
+    X(AST_NO_OP)                         \
                                          \
     X(AST_ALIGN_DIRECTIVE)               \
     X(AST_EXECUTE_DIRECTIVE)             \

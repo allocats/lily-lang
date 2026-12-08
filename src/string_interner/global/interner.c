@@ -163,7 +163,7 @@ StringId global_string_intern_str8(GlobalStringInterner *interner, str8 str) {
     return id;
 }
 
-StringId global_string_lookup_str8(GlobalStringInterner *interner, str8 str) {
+StringId global_string_lookup_str8(const GlobalStringInterner *interner, str8 str) {
     assert(interner != null);
     assert(str.ptr != null);
 
@@ -192,7 +192,7 @@ inline StringId global_string_intern_cstr(GlobalStringInterner *interner, char *
     return global_string_intern_str8(interner, (str8){.ptr = cstr, .len = strlen(cstr)});
 }
 
-inline StringId global_string_lookup_cstr(GlobalStringInterner *interner, char *cstr) {
+inline StringId global_string_lookup_cstr(const GlobalStringInterner *interner, char *cstr) {
     return global_string_lookup_str8(interner, (str8){.ptr = cstr, .len = strlen(cstr)});
 }
 

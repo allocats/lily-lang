@@ -55,7 +55,7 @@ typedef enum {
 } TargetOS;
 
 typedef enum {
-    OPT_NONE,
+    OPT_NONE = 1,
     OPT_RELEASE,
 } OptimisationLevel;
 
