@@ -1,5 +1,4 @@
 #include "ast/types.h"
-#include "codegen/debug_info/debug.h"
 #include "codegen/declarations/declarations.h"
 #include "codegen/declarations/intrinsics/intrinsics.h"
 #include "codegen/statements/statements.h"
@@ -88,8 +87,6 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
 
     u32 paramter_index = 0;
 
-    TypeId parameter_type_ids[parameter_count];
-
     for (u32 i = 0; i < parameter_count; i += 1) {
         SymbolId parameter_id = symbol->as.function_symbol.parameters[i];
         assert(parameter_id != GLOBAL_SYMBOL_ID_NONE);
@@ -98,8 +95,6 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
         assert(parameter_symbol->kind == SYMBOL_PARAMETER);
 
         TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
-
-        parameter_type_ids[i] = parameter_type_id;
 
         if (type_is_string(ctx, parameter_type_id)) {
             parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
@@ -134,23 +129,6 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
     }
 
     ctx->symbol_map[symbol_id] = function;
-
-    if (symbol->file_id != FILE_ID_NONE) {
-        File *file    = ctx->ws->file_interner.entries[symbol->file_id];
-        AstNode *node = &file->ast.nodes[symbol->ast_node_id];
-
-        debug_context_set_position(ctx->debug_ctx, node->tokens.start);
-    }
-
-    debug_context_create_function(
-        ctx,
-        parameter_type_ids,
-        parameter_count,
-        return_type_id,
-        function_name,
-        mangled_name,
-        function
-    );
 
     if (paramter_types_stack_allocation != parameter_types) {
         lily_free(parameter_types);
@@ -357,8 +335,6 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
 
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, declaration_block);
     LLVMBuildBr(ctx->llvm_builder, entry_block);
-
-    debug_context_finalize_function(ctx);
 
     return true;
 }

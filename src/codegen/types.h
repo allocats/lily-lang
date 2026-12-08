@@ -1,7 +1,6 @@
 #ifndef LILY_CODEGEN_TYPES_H
 #define LILY_CODEGEN_TYPES_H
 
-#include "codegen/debug_info/types.h"
 #include "files/types.h"
 #include "workspace/types.h"
 
@@ -64,8 +63,6 @@ typedef struct {
  */
 
 typedef struct {
-    DebugCtx *debug_ctx;
-
     /*
      *
      * This is created once per thread, and destroyed once per thread

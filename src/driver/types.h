@@ -38,9 +38,6 @@ typedef struct {
     CodegenCtx *codegen_contexts;
     u8 codegen_context_count;
 
-    DebugCtx *debug_contexts;
-    u8 debug_context_count;
-
     ThreadPool thread_pool;
 
     const char *home_directory;

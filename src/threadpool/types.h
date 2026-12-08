@@ -3,7 +3,6 @@
 
 #include <pthread.h>
 
-#include "codegen/debug_info/types.h"
 #include "codegen/types.h"
 #include "diagnostics/types.h"
 #include "meowrena/meowrena.h"
@@ -54,8 +53,6 @@ typedef struct {
     DiagnosticEngine *diagnostic_engine;
 
     CodegenCtx *codegen_ctx;
-
-    DebugCtx *debug_ctx;
 } ThreadContext;
 
 #endif // !LILY_THREADPOOL_TYPES_H

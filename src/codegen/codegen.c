@@ -1,8 +1,6 @@
 #include "codegen/codegen.h"
 #include "ast/kinds.h"
 #include "ast/types.h"
-#include "codegen/debug_info/debug.h"
-#include "codegen/debug_info/types.h"
 #include "codegen/declarations/declarations.h"
 #include "codegen/declarations/intrinsics/intrinsics.h"
 #include "codegen/types.h"
@@ -42,10 +40,10 @@ extern Driver driver;
 extern thread_local ThreadContext thread_context;
 
 static void dispatch_codegen_file(void *argument);
-static bool codegen_context_init(CodegenCtx *ctx, DebugCtx *debug_ctx, Workspace *ws, char *build_directory);
+static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_directory);
 static void codegen_context_destroy(CodegenCtx *ctx);
 
-static bool codegen_file(File *file);
+static bool codegen_file(const File *file);
 static bool codegen_ast(CodegenCtx *ctx);
 static bool codegen_node(CodegenCtx *ctx, const AstNode *node);
 
@@ -108,7 +106,7 @@ bool codegen(Workspace *ws) {
     LLVMInitializeNativeAsmPrinter();
 
     for (u8 i = 0; i < driver.codegen_context_count; i += 1) {
-        codegen_context_init(&driver.codegen_contexts[i], &driver.debug_contexts[i], ws, build_dir);
+        codegen_context_init(&driver.codegen_contexts[i], ws, build_dir);
     }
 
     // ==== emit LLVM IR ====
@@ -133,14 +131,12 @@ bool codegen(Workspace *ws) {
     return !llvm_failed;
 }
 
-static bool codegen_file(File *file) {
+static bool codegen_file(const File *file) {
     char *msg = null; // msg for LLVM error reporting
 
     CodegenCtx *ctx = thread_context.codegen_ctx;
 
-    DebugCtx *debug_ctx = thread_context.debug_ctx;
-
-    ctx->file        = file;
+    ctx->file        = (File *)file;
     ctx->llvm_module = LLVMModuleCreateWithNameInContext(file->path.ptr, ctx->llvm_ctx);
 
     LLVMSetTarget(ctx->llvm_module, ctx->llvm_host_triple_str);
@@ -167,9 +163,6 @@ static bool codegen_file(File *file) {
     ctx->defer_ctx.stack = null;
     arena_reset(&ctx->defer_ctx.arena);
 
-    // ==== debug info ====
-    debug_context_init(debug_ctx, ctx, file);
-
     /*
      *
      * Walk the AST and perform codegen
@@ -180,9 +173,6 @@ static bool codegen_file(File *file) {
         LLVMDisposeModule(ctx->llvm_module);
         return false;
     }
-
-    // ==== debug info ====
-    debug_context_finalize(debug_ctx);
 
     if (ctx->verify_llvm_ir) {
         if (LLVMVerifyModule(ctx->llvm_module, LLVMReturnStatusAction, &msg) != 0) {
@@ -292,12 +282,10 @@ static void dispatch_codegen_file(void *argument) {
  * Codegen Context Functions
  *
  */
-static bool codegen_context_init(CodegenCtx *ctx, DebugCtx *debug_ctx, Workspace *ws, char *build_directory) {
+static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_directory) {
     assert(ctx);
 
     bool result = true;
-
-    ctx->debug_ctx = debug_ctx;
 
     ctx->is_release_mode = ws->options.flags & WORKSPACE_FLAG_RELEASE_MODE;
     ctx->verify_llvm_ir  = ws->options.flags & WORKSPACE_FLAG_VERIFY_IR;
