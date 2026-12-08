@@ -576,8 +576,41 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
     }
 
     if (node->as.struct_decl.alignment_directive != AST_NODE_ID_NONE) {
-        // const eval here
-        UNREACHABLE("#align is not fully supported yet!");
+        AstNodeId directive_id  = node->as.struct_decl.alignment_directive;
+        AstNode *directive_node = &r->file->ast.nodes[directive_id];
+
+        AstNodeId expr_id  = directive_node->as.align_directive.expr;
+        AstNode *expr_node = &r->file->ast.nodes[expr_id];
+
+        CompileTimeValue alignment = interpreter_eval_node(&r->ws->interpreter, r->file, expr_id);
+
+        if (alignment.kind == COMPILE_TIME_ERROR) {
+            result = false;
+
+            diagnostic_add_token_span(
+                &driver.global_diagnostic_engine,
+                r->file,
+                DIAG_ERROR,
+                expr_node->tokens,
+                "#align value is not a compile time constant",
+                "this value must be known at compile time"
+            );
+        } else {
+            if (alignment.kind != COMPILE_TIME_INTEGER) {
+                result = false;
+
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    expr_node->tokens,
+                    "#align value is not an integer",
+                    "this value must be know an integer"
+                );
+            } else {
+                struct_type->alignment = alignment.as.integer;
+            }
+        }
     } else {
         struct_type->alignment = field_biggest_alignment;
 

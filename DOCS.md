@@ -308,3 +308,81 @@ This will output:
 3
 4
 ```
+
+## Structs
+
+Structs is a data type that groups other data types (fields) into a single structure, structs can be defined as follows. As of the time of writing, lily does not support opague/anonymous structs, meaning if you wish to define a struct inside a declaration it must be given a proper declaration.
+
+```
+MyStruct :: struct {
+    x: i32;
+    y: i32;
+    z: i32;
+}
+```
+
+A struct field cannot be of the struct itself, but it can be a pointer to the same type
+
+```
+MyStruct :: struct {
+    x: MyStruct;  // Error! This is not allowed
+    y: *MyStruct; // Correct! This is allowed thanks to indirection
+}
+```
+
+Lily has auto dereferencing, there is no need for `->` operators when accessing fields, simply use them as normal through the `.` operator.
+
+```
+// Define the struct 'Point'
+Point :: struct {
+    x: i32;
+    y: i32;
+}
+
+main :: fn() {
+    // Allocate the struct
+    point: *Point = alloc(size_of(Point));
+
+    point.x = 6; // Auto dereferencing
+    point.y = 9; // Auto dereferencing
+}
+```
+
+#### Struct Attributes
+
+Attributes can be assigned attributes, at the time of writing only two are available: `packed` and `align`.
+
+- **Packed**
+
+This attribute forces the compiler to make the struct as small as possible, removing any padding that may exist, sets its alignment to 1 and does **not** reorder fields, fields remain in the order as defined by the programmer. 
+
+```
+MyStruct :: struct #packed {
+    x: i8;
+    y: i32;
+}
+```
+
+In this example the struct `MyStruct` would normally be sized 8 bytes on 64 bit machines, but with the `#packed` directive, it will be condensed to 5 bytes in memory.
+
+- **Align**
+
+This attribute makes the struct be aligned to a certain size, it uses this syntax: `#align N` where `N` is an expression, it can be **any** expression as long as it is a compile time constant. 
+
+```
+MyStruct :: struct #align 16 {
+    x: i32;
+    y: i32;
+}
+```
+
+Since `N` can be any expression it could be calculated at compile time!
+
+```
+alignment :: #execute calculate_alignment(); // Calculate alignment for certain architectures!
+
+MyStruct :: struct #align alignment {
+    x: i32;
+    y: i32;
+}
+```
