@@ -66,3 +66,24 @@ main :: fn() {
 ## Documentation
 
 The docs can be found [here](https://github.com/allocats/lily-lang/blob/main/DOCS.md) <3
+
+## Compiler Speed
+
+I love fast software and hate slow software, so I am always trying to make it fast. On a benchmark of 1 million `println()` calls (very good test QwQ) spread across 140 files *lily* was able to compile it all in under a second on my hardware (mid).
+
+```
+Stats for Workspace 0 ("Lily Program")
+148 files (1016712 lines of code)
+
+Frontend time: 0.153630s
+Backend time: 0.764218s
+Linker time: 0.063398s
+
+Total time: 0.981246s
+
+./build/bin/lilyc: compiled successfully
+```
+
+## Please be gentle
+
+I am a student, and by no means a professional or expert yet, so there are bound to be some oversights, bugs or faulty behaviour. I am trying my best and 6 months ago this was impossible for me to get to this point, so I am really proud of what I've achieved so far. If you find any bugs/issues please let me know, it will be greatly appreciated. Thank you for stopping by <3
