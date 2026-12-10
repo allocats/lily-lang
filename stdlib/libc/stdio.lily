@@ -1,12 +1,43 @@
-fprintf :: fn(file: *void, fmt: *u8, args: ...) -> i32 #foreign;
+/*
+
+Interfacing with <stdio.h> through lily
+
+Link: https://en.cppreference.com/c/header/stdio
+
+*/
+
+// 1. Types
+FILE :: struct {}
+
+// 2. Streams
+stdin:  *FILE #foreign;
+stdout: *FILE #foreign;
+stderr: *FILE #foreign;
+
+// 3. File Access
+fopen   :: fn(path: *u8, mode: *u8) -> *FILE #foreign;
+freopen :: fn(path: *u8, mode: *u8, stream: *FILE) -> *FILE #foreign;
+fclose  :: fn(stream: *FILE) -> i32 #foreign;
+fflush  :: fn(stream: *FILE) -> i32 #foreign;
+setbuf  :: fn(stream: *FILE, buffer: *u8) #foreign;
+setvbuf :: fn(stream: *FILE, buffer: *u8, mode: i32, size: usize) -> i32 #foreign;
+
+// 4. Direct Input/Output
+fread   :: fn(buffer: *void, buffer_element_size: usize, number_of_elements: usize, file: *FILE) -> usize #foreign;
+fwrite  :: fn(buffer: *void, buffer_element_size: usize, number_of_elements: usize, file: *FILE) -> usize #foreign;
+
+// 5. Unformatted Input/Output
+fgetc   :: fn(stream: *FILE) -> i32 #foreign;
+fgets   :: fn(buffer: *u8, size: i32, stream: *FILE) -> *u8 #foreign;
+fputc   :: fn(ch: i32, stream: *FILE) -> i32 #foreign;
+fputs   :: fn(str: *u8, stream: *FILE) -> i32 #foreign;
+getchar :: fn() #foreign;
+gets    :: fn(str: *u8) -> *u8 #foreign;
+putchar :: fn(ch: i32) -> i32 #foreign;
+puts    :: fn(str: *u8) -> i32 #foreign;
+ungetc  :: fn(ch: i32, stream: *FILE) -> i32 #foreign;
+
+// 6. Formatted Input/Output
+fprintf :: fn(stream: *FILE, fmt: *u8, args: ...) -> i32 #foreign;
 vprintf :: fn(fmt: *u8, ap: va_list) -> i32 #foreign;
 printf  :: fn(fmt: *u8, args: ...) -> i32 #foreign;
-
-putchar :: fn(c: i32) -> i32 #foreign;
-
-fopen  :: fn(path: *u8, mode: *u8) -> *void #foreign;
-fclose :: fn(file: *void) -> i32 #foreign;
-fread  :: fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize #foreign;
-fwrite :: fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize #foreign;
-
-fgets :: fn(buffer: *u8, size: i32, file: *void) -> *u8 #foreign;

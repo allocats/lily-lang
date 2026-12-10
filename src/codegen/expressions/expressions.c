@@ -313,6 +313,17 @@ static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node) 
         assert(argument != null);
 
         if (type_is_string(ctx, argument_node->resolved_type_id)) {
+            if (i < symbol->as.function_symbol.parameter_count) {
+                Symbol *parameter = &ctx->ws->global_symbol_table.symbols[symbol->as.function_symbol.parameters[i]];
+
+                // Resolver should have caught that it was the correct pointer
+                if (type_is_kind(&ctx->ws->type_table, parameter->as.parameter_symbol.type_id, TYPE_POINTER)) {
+                    arguments[argument_index++] = LLVMBuildExtractValue(ctx->llvm_builder, argument, 0, "");
+
+                    continue;
+                }
+            }
+
             arguments[argument_index++] = LLVMBuildExtractValue(ctx->llvm_builder, argument, 0, "");
             arguments[argument_index++] = LLVMBuildExtractValue(ctx->llvm_builder, argument, 1, "");
         } else {
