@@ -20,7 +20,7 @@ static void resolve_import_directive(Resolver *r, AstNode *node);
 static void merge_scopes_for_includes(Resolver *r, ScopeId dest_id, ScopeId src_id);
 static void merge_scopes_for_imports(Resolver *r, ScopeId dest_id, ScopeId src_id, FileId src_file_id);
 
-static bool is_exportable(const Symbol *symbol, FileId src_file_id);
+static bool is_exportable(const Symbol *symbol);
 
 static void error_symbol_redefined(Resolver *r, SymbolId original_id, SymbolId redefined_id, StringId name);
 
@@ -113,6 +113,8 @@ static void merge_scopes_for_includes(Resolver *r, ScopeId dest_id, ScopeId src_
 }
 
 static void merge_scopes_for_imports(Resolver *r, ScopeId dest_id, ScopeId src_id, FileId src_file_id) {
+    UNUSED(src_file_id);
+
     GlobalSymbolTable *table = r->symbol_table;
 
     const Scope src_scope = table->scopes[src_id];
@@ -126,7 +128,7 @@ static void merge_scopes_for_imports(Resolver *r, ScopeId dest_id, ScopeId src_i
 
         const Symbol *symbol = &table->symbols[id];
 
-        if (!is_exportable(symbol, src_file_id)) {
+        if (!is_exportable(symbol)) {
             continue;
         }
 
@@ -145,8 +147,8 @@ static void merge_scopes_for_imports(Resolver *r, ScopeId dest_id, ScopeId src_i
     }
 }
 
-static bool is_exportable(const Symbol *symbol, FileId src_file_id) {
-    return symbol->file_id == src_file_id && symbol->kind != SYMBOL_IMPORT;
+static bool is_exportable(const Symbol *symbol) {
+    return symbol->kind != SYMBOL_IMPORT;
 }
 
 /*

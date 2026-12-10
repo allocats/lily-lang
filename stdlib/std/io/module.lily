@@ -1,10 +1,10 @@
-#import "libc/io";
+libc :: #import "libc";
 
 println :: fn(fmt: string, args: ...) {
-    vprintf(fmt.ptr, args);
-    putchar(10);
+    libc.vprintf(fmt.ptr, args);
+    libc.putchar(10);
 }
 
 print :: fn(fmt: string, args: ...) {
-    vprintf(fmt.ptr, args);
+    libc.vprintf(fmt.ptr, args);
 }

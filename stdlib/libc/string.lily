@@ -1,0 +1,1 @@
+memcmp :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: isize) -> i32 #foreign;

@@ -274,24 +274,43 @@ static void standard_library_list_init(Driver *driver) {
     entry = null;
 
     while ((entry = readdir(directory)) != null) {
-        if (entry->d_type != DT_DIR)
-            continue;
+        str8 path = {0};
 
-        if (strcmp(entry->d_name, ".") == 0)
-            continue;
-        if (strcmp(entry->d_name, "..") == 0)
-            continue;
+        if (entry->d_type == DT_REG) {
+            if (strcmp(entry->d_name, "module.lily") != 0) {
+                continue;
+            }
 
-        const usize size = strlen(entry->d_name) + sizeof("libc/");
+            const usize size = sizeof("libc");
 
-        char *name = arena_alloc(&list->arena, size);
+            char *name = arena_alloc(&list->arena, size);
 
-        i32 length = snprintf(name, size, "libc/%s", entry->d_name);
+            i32 length = snprintf(name, size, "libc");
 
-        str8 path = {
-            .ptr = name,
-            .len = length,
-        };
+            path = (str8) {
+                .ptr = name,
+                .len = length,
+            };
+        } else {
+            if (entry->d_type != DT_DIR) {
+                continue;
+            }
+
+            if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+                continue;
+            }
+
+            const usize size = strlen(entry->d_name) + sizeof("libc/");
+
+            char *name = arena_alloc(&list->arena, size);
+
+            i32 length = snprintf(name, size, "libc/%s", entry->d_name);
+
+            path = (str8) {
+                .ptr = name,
+                .len = length,
+            };
+        }
 
         if (UNLIKELY(list->count >= list->capacity)) {
             u64 old_size = list->capacity * sizeof(str8);

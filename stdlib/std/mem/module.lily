@@ -1,4 +1,4 @@
-libc :: #import "libc/mem";
+libc :: #import "libc";
 
 #import "std/assert";
 

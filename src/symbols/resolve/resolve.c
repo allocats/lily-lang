@@ -1398,6 +1398,7 @@ TypeId resolve_block(Resolver *r, AstNodeId id, TypeId expected_type) {
         case AST_FUNCTION_CALL: {
             if (resolve_expression(r, stmt, TYPE_ID_NONE) == TYPE_ID_NONE) {
                 result = false;
+                continue;
             }
 
             Symbol *symbol = &r->symbol_table->symbols[stmt->resolved_symbol_id];
