@@ -21,10 +21,6 @@ AstNodeId parse_top_level_declaration(Parser *p, AstNodeId id) {
     Token token = parser_peek(p);
 
     switch (token.kind) {
-    case TOK_KW_INTRINSIC:
-    case TOK_KW_FOREIGN:
-    case TOK_KW_NOINLINE:
-    case TOK_KW_INLINE:
     case TOK_KW_FN:
         return parse_function_declaration(p, id, name_id);
 
@@ -99,7 +95,7 @@ AstNodeId parse_top_level_declaration(Parser *p, AstNodeId id) {
         //     &token,
         //     DIAG_LOC_WHOLE_TOK,
         //     "unexpected token",
-        //     "expected (fn | enum | struct | union | inline | noinline | foreign | intrinsic | identifier)"
+        //     "expected (fn | enum | struct | union | identifier)"
         // );
         //
         // return parser_error(p, id, RECOVERY_DECLARATION);

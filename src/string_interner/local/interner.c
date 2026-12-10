@@ -64,12 +64,17 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
      * intern all the keywords and directives :3
      *
      */
+
     local_string_intern_cstr(interner, "import");
     local_string_intern_cstr(interner, "include");
     local_string_intern_cstr(interner, "execute");
     local_string_intern_cstr(interner, "packed");
     local_string_intern_cstr(interner, "align");
     local_string_intern_cstr(interner, "must_use");
+    local_string_intern_cstr(interner, "foreign");
+    local_string_intern_cstr(interner, "intrinsic");
+    local_string_intern_cstr(interner, "noinline");
+    local_string_intern_cstr(interner, "inline");
     local_string_intern_cstr(interner, "workspace_no_output");
 
     local_string_intern_cstr(interner, "fn");
@@ -77,17 +82,11 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
     local_string_intern_cstr(interner, "struct");
     local_string_intern_cstr(interner, "union");
 
-    local_string_intern_cstr(interner, "intrinsic");
-    local_string_intern_cstr(interner, "foreign");
-    local_string_intern_cstr(interner, "noinline");
-    local_string_intern_cstr(interner, "inline");
-
     local_string_intern_cstr(interner, "const");
 
     local_string_intern_cstr(interner, "if");
     local_string_intern_cstr(interner, "else");
     local_string_intern_cstr(interner, "for");
-    // local_string_intern_cstr(interner, "in");
     local_string_intern_cstr(interner, "while");
     local_string_intern_cstr(interner, "continue");
     local_string_intern_cstr(interner, "break");

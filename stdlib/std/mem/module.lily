@@ -7,9 +7,9 @@ libc :: #import "libc/mem";
     LLVM intrinsic for memory functions
 
 */
-memset  :: intrinsic fn(dest: *void, byte: i8,   size_in_bytes: isize);
-memcpy  :: intrinsic fn(dest: *void, src: *void, size_in_bytes: isize);
-memmove :: intrinsic fn(dest: *void, src: *void, size_in_bytes: isize);
+memset  :: fn(dest: *void, byte: i8,   size_in_bytes: isize) #intrinsic;
+memcpy  :: fn(dest: *void, src: *void, size_in_bytes: isize) #intrinsic;
+memmove :: fn(dest: *void, src: *void, size_in_bytes: isize) #intrinsic;
 
 is_power_of_two_unsigned :: fn(n: u64) -> bool {
     if n == 0 {

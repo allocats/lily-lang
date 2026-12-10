@@ -4,6 +4,7 @@
 #include "diagnostics/types.h"
 #include "ids.h"
 #include "parser/declarations/declarations.h"
+#include "parser/directives/directives.h"
 #include "parser/expressions/expressions.h"
 #include "parser/parser.h"
 #include "parser/recovery/recovery.h"
@@ -101,6 +102,43 @@ AstNodeId parse_variable_declaration(Parser *p) {
 
         node->as.variable_decl.type_expr = type_expression_id;
         node->flags |= type_expression_node->flags;
+
+        while (parser_check(p, TOK_HASHTAG)) {
+            AstNodeId directive_id  = parse_directive(p);
+            AstNode *directive_node = parser_get_node(p, directive_id);
+
+            node = parser_get_node(p, id);
+
+            switch (directive_node->kind) {
+            case AST_ERROR: {
+                return parser_error(p, id, RECOVERY_NONE);
+                break;
+            }
+
+            case AST_FOREIGN_DIRECTIVE: {
+                node->flags |= AST_FLAG_FOREIGN;
+                break;
+            }
+
+            case AST_ALIGN_DIRECTIVE: {
+                node->as.variable_decl.alignment_directive = directive_id;
+                break;
+            }
+
+            default: {
+                diagnostic_add_token_span(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    directive_node->tokens,
+                    "invalid directive for variable",
+                    "this directive is not allowed on variable declarations"
+                );
+
+                return parser_error(p, id, RECOVERY_NONE);
+            }
+            }
+        }
     }
 
     if (parser_check(p, TOK_EQ)) {

@@ -263,9 +263,6 @@ static void lex_word(Lexer *lexer) {
 
     case 6: {
         switch (start[0]) {
-        case 'i':
-            token->kind = (memcmp(start, "inline", 6) == 0) ? TOK_KW_INLINE : TOK_IDENTIFIER;
-            break;
         case 'r':
             token->kind = (memcmp(start, "return", 6) == 0) ? TOK_KW_RETURN : TOK_IDENTIFIER;
             break;
@@ -283,9 +280,9 @@ static void lex_word(Lexer *lexer) {
 
     case 7: {
         switch (start[0]) {
-        case 'f':
-            token->kind = (memcmp(start, "foreign", 7) == 0) ? TOK_KW_FOREIGN : TOK_IDENTIFIER;
-            break;
+        // case 'f':
+        //     token->kind = (memcmp(start, "foreign", 7) == 0) ? TOK_KW_FOREIGN : TOK_IDENTIFIER;
+        //     break;
         case 's':
             token->kind = (memcmp(start, "size_of", 7) == 0) ? TOK_KW_SIZE_OF : TOK_IDENTIFIER;
             break;
@@ -304,19 +301,6 @@ static void lex_word(Lexer *lexer) {
             break;
         case 'c':
             token->kind = (memcmp(start, "continue", 8) == 0) ? TOK_KW_CONTINUE : TOK_IDENTIFIER;
-            break;
-        case 'n':
-            token->kind = (memcmp(start, "noinline", 8) == 0) ? TOK_KW_NOINLINE : TOK_IDENTIFIER;
-            break;
-        default:
-            token->kind = TOK_IDENTIFIER;
-        }
-    } break;
-
-    case 9: {
-        switch (start[0]) {
-        case 'i':
-            token->kind = (memcmp(start, "intrinsic", 9) == 0) ? TOK_KW_INTRINSIC : TOK_IDENTIFIER;
             break;
         default:
             token->kind = TOK_IDENTIFIER;

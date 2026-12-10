@@ -232,6 +232,13 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
     u32 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
     u32 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, type);
 
+    if (node->as.variable_decl.alignment_directive != AST_NODE_ID_NONE) {
+        AstNode *alignment_node = &ctx->file->ast.nodes[node->as.variable_decl.alignment_directive];
+        assert(alignment_node->kind == AST_LITERAL);
+
+        alignment = alignment_node->as.literal.as.integer;
+    }
+
     if (node->flags & AST_FLAG_FOREIGN) {
         str8 str = ctx->ws->global_string_interner.entries[node->as.variable_decl.name].str;
 

@@ -21,6 +21,10 @@
     X(AST_EXECUTE_DIRECTIVE)             \
     X(AST_IMPORT_DIRECTIVE)              \
     X(AST_INCLUDE_DIRECTIVE)             \
+    X(AST_FOREIGN_DIRECTIVE)             \
+    X(AST_INTRINSIC_DIRECTIVE)           \
+    X(AST_INLINE_DIRECTIVE)              \
+    X(AST_NOINLINE_DIRECTIVE)            \
     X(AST_MUST_USE_DIRECTIVE)            \
     X(AST_PACKED_DIRECTIVE)              \
     X(AST_WORKSPACE_NO_OUTPUT_DIRECTIVE) \
@@ -208,6 +212,8 @@ typedef struct {
     StringId name;
     AstNodeId type_expr;
     AstNodeId init_expr;
+
+    AstNodeId alignment_directive;
 } AstVariableDeclaration;
 
 typedef struct {

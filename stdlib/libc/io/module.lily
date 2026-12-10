@@ -1,12 +1,12 @@
-fprintf :: foreign fn(file: *void, fmt: *u8, args: ...) -> i32;
-vprintf :: foreign fn(fmt: *u8, ap: va_list) -> i32;
-printf  :: foreign fn(fmt: *u8, args: ...) -> i32;
+fprintf :: fn(file: *void, fmt: *u8, args: ...) -> i32 #foreign;
+vprintf :: fn(fmt: *u8, ap: va_list) -> i32 #foreign;
+printf  :: fn(fmt: *u8, args: ...) -> i32 #foreign;
 
-putchar :: foreign fn(c: i32) -> i32;
+putchar :: fn(c: i32) -> i32 #foreign;
 
-fopen  :: foreign fn(path: *u8, mode: *u8) -> *void;
-fclose :: foreign fn(file: *void) -> i32;
-fread  :: foreign fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize;
-fwrite :: foreign fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize;
+fopen  :: fn(path: *u8, mode: *u8) -> *void #foreign;
+fclose :: fn(file: *void) -> i32 #foreign;
+fread  :: fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize #foreign;
+fwrite :: fn(buffer: *void, buffer_element_size: isize, number_of_elements: isize, file: *void) -> isize #foreign;
 
-fgets :: foreign fn(buffer: *u8, size: i32, file: *void) -> *u8;
+fgets :: fn(buffer: *u8, size: i32, file: *void) -> *u8 #foreign;

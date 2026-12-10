@@ -30,6 +30,15 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
         LLVMSetInitializer(variable, value);
     }
 
+    if (node->as.variable_decl.alignment_directive != AST_NODE_ID_NONE) {
+        AstNode *alignment_node = &ctx->file->ast.nodes[node->as.variable_decl.alignment_directive];
+        assert(alignment_node->kind == AST_LITERAL);
+
+        u32 alignment = alignment_node->as.literal.as.integer;
+
+        LLVMSetAlignment(variable, alignment);
+    }
+
     if (node->flags & AST_FLAG_FOREIGN) {
         LLVMSetLinkage(variable, LLVMExternalLinkage);
     }

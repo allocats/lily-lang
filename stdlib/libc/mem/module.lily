@@ -1,8 +1,8 @@
-malloc        :: foreign fn(size_in_bytes: usize) -> *void #must_use;
-realloc       :: foreign fn(ptr: *void, size_in_bytes: usize) -> *void #must_use;
-calloc        :: foreign fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #must_use;
-aligned_alloc :: foreign fn(alignment: usize, size_in_bytes: usize) -> *void #must_use;
+malloc        :: fn(size_in_bytes: usize) -> *void #must_use #foreign;
+realloc       :: fn(ptr: *void, size_in_bytes: usize) -> *void #must_use #foreign;
+calloc        :: fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #must_use #foreign;
+aligned_alloc :: fn(alignment: usize, size_in_bytes: usize) -> *void #must_use #foreign;
 
-free :: foreign fn(ptr: *void);
+free :: fn(ptr: *void) #foreign;
 
-memcmp :: foreign fn(ptr_a: *void, ptr_b: *void, size_in_bytes: isize) -> i32;
+memcmp :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: isize) -> i32 #foreign;

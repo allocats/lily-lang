@@ -100,17 +100,30 @@ a: i32 = 0;
 a := 0;
 ```
 
-Constants exist in lily, and they are **compile time** constants, meaning that their value must be known at compile time. Making a variable constant can be done in two ways, either through the *const* keyword or through the `:` operator. An intialiser must be present for a constant declaration, furthermore constants cannot be mutated or reassigned.
+Constants exist in lily, but they are **compile time** constants, meaning that their value must be known at compile time. Making a variable constant can be done in two ways, either through the *const* keyword or through the `:` operator. An intialiser must be present for a constant declaration, furthermore constants cannot be mutated or reassigned.
 
 ```
 a : i32 : 0;
 a : const i32 = 0;
+a : const i32 : 0;
 ```
 
 As types can be inferred in declarations a constant declaration can look like this
 
 ```
-a :: 0;
+MAX :: 999;
+```
+
+Alignments can be also defined for variables inside the type expression
+
+```
+x: i32 #align 64;
+```
+
+The alignment value can be any compile time constant expression, meaning it can be computed at compile time!
+
+```
+x: i32 #align #execute get_cache_line_size(arch);
 ```
 
 ## Assignments

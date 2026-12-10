@@ -37,7 +37,7 @@ static thread_local char relative_scratch[PATH_MAX] = {0};
  * this MUST be updated as new directives are added
  *
  */
-static constexpr u32 directive_count          = 7;
+static constexpr u32 directive_count          = 11;
 static AstKind directive_lut[directive_count] = {0};
 
 /*
@@ -69,12 +69,16 @@ void init_directive_lut(LocalStringInterner *string_interner) {
     directive_lut[intern("execute")]             = AST_EXECUTE_DIRECTIVE;
     directive_lut[intern("packed")]              = AST_PACKED_DIRECTIVE;
     directive_lut[intern("align")]               = AST_ALIGN_DIRECTIVE;
+    directive_lut[intern("foreign")]             = AST_FOREIGN_DIRECTIVE;
+    directive_lut[intern("intrinsic")]           = AST_INTRINSIC_DIRECTIVE;
+    directive_lut[intern("inline")]              = AST_INLINE_DIRECTIVE;
+    directive_lut[intern("noinline")]            = AST_NOINLINE_DIRECTIVE;
     directive_lut[intern("must_use")]            = AST_MUST_USE_DIRECTIVE;
     directive_lut[intern("workspace_no_output")] = AST_WORKSPACE_NO_OUTPUT_DIRECTIVE;
 
 #undef intern
 
-    debug_log("Directive lookup table has been set up");
+    debug_log("Created directive lookup table");
 }
 
 /*
@@ -139,6 +143,10 @@ AstNodeId parse_directive(Parser *p) {
         return parse_execute_directive(p, id);
 
     case AST_PACKED_DIRECTIVE:
+    case AST_FOREIGN_DIRECTIVE:
+    case AST_INTRINSIC_DIRECTIVE:
+    case AST_INLINE_DIRECTIVE:
+    case AST_NOINLINE_DIRECTIVE:
     case AST_MUST_USE_DIRECTIVE:
         return id;
 

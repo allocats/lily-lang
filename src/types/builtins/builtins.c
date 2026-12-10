@@ -155,19 +155,21 @@ void type_table_register_builtin_types(
 }
 
 void builtin_scopes_init(Workspace *ws) {
-    ScopeId array_scope = global_symbol_table_create_scope(&ws->global_symbol_table);
+    {
+        ScopeId array_scope = global_symbol_table_create_scope(&ws->global_symbol_table);
 
-    ws->builtin_scopes.array_members = array_scope;
+        ws->builtin_scopes.array_members = array_scope;
 
-    StringId length_id = global_string_intern_cstr(&ws->global_string_interner, "length");
+        StringId length_id = global_string_intern_cstr(&ws->global_string_interner, "length");
 
-    SymbolId symbol_id = global_scope_intern(&ws->global_symbol_table, array_scope, length_id);
-    assert(symbol_id != GLOBAL_SYMBOL_ID_NONE);
+        SymbolId symbol_id = global_scope_intern(&ws->global_symbol_table, array_scope, length_id);
+        assert(symbol_id != GLOBAL_SYMBOL_ID_NONE);
 
-    Symbol *symbol = &ws->global_symbol_table.symbols[symbol_id];
+        Symbol *symbol = &ws->global_symbol_table.symbols[symbol_id];
 
-    symbol->kind                      = SYMBOL_BUILTIN;
-    symbol->state                     = RESOLVE_RESOLVED;
-    symbol->as.builtin_symbol.kind    = BUILTIN_ARRAY_LENGTH;
-    symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
+        symbol->kind                      = SYMBOL_BUILTIN;
+        symbol->state                     = RESOLVE_RESOLVED;
+        symbol->as.builtin_symbol.kind    = BUILTIN_ARRAY_LENGTH;
+        symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
+    }
 }

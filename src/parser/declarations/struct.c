@@ -35,11 +35,13 @@ AstNodeId parse_struct_declaration(Parser *p, AstNodeId id, StringId name) {
         switch (attribute_node->kind) {
         case AST_PACKED_DIRECTIVE: {
             node->flags |= AST_FLAG_PACKED;
-        } break;
+            break;
+        }
 
         case AST_ALIGN_DIRECTIVE: {
             node->as.struct_decl.alignment_directive = attribute_id;
-        } break;
+            break;
+        }
 
         default: {
             diagnostic_add_token_span(
@@ -50,7 +52,9 @@ AstNodeId parse_struct_declaration(Parser *p, AstNodeId id, StringId name) {
                 "invalid struct attribute",
                 "only '#packed' and '#align N' is allowed as struct attributes"
             );
-        } break;
+
+            return parser_error(p, id, RECOVERY_NONE);
+        }
         }
     }
 

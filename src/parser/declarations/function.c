@@ -13,7 +13,6 @@
 #include "string_interner/local/interner.h"
 #include "threadpool/types.h"
 #include "tokens/kinds.h"
-#include <stdio.h>
 
 extern thread_local ThreadContext thread_context;
 
@@ -26,118 +25,6 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
     node->as.func_decl.return_type_expr = AST_NODE_ID_NONE;
 
     parser_init_id_list(p, &node->as.func_decl.parameters, 4);
-
-    AstFlag flags = AST_FLAG_TOP_DECL;
-
-    while (!parser_check(p, TOK_KW_FN)) {
-        Token token = parser_advance(p);
-
-        AstFlag flag = AST_FLAG_NONE;
-
-        switch (token.kind) {
-        case TOK_KW_NOINLINE: {
-            if (flags & AST_FLAG_INLINE) {
-                diagnostic_add_token(
-                    thread_context.diagnostic_engine,
-                    p->file,
-                    DIAG_ERROR,
-                    &token,
-                    DIAG_LOC_WHOLE_TOK,
-                    "invalid function modifier",
-                    "cannot add noinline modifier to function with inline modifier"
-                );
-
-                break;
-            }
-
-            flag = AST_FLAG_NOINLINE;
-        } break;
-
-        case TOK_KW_INLINE: {
-            if (flags & AST_FLAG_NOINLINE) {
-                diagnostic_add_token(
-                    thread_context.diagnostic_engine,
-                    p->file,
-                    DIAG_ERROR,
-                    &token,
-                    DIAG_LOC_WHOLE_TOK,
-                    "invalid function modifier",
-                    "cannot add inline modifier to function with noinline modifier"
-                );
-
-                break;
-            }
-
-            flag = AST_FLAG_INLINE;
-        } break;
-
-        case TOK_KW_INTRINSIC: {
-            if (flags & AST_FLAG_FOREIGN) {
-                diagnostic_add_token(
-                    thread_context.diagnostic_engine,
-                    p->file,
-                    DIAG_ERROR,
-                    &token,
-                    DIAG_LOC_WHOLE_TOK,
-                    "invalid function modifier",
-                    "cannot add intrinsic modifier to function with foreign modifier"
-                );
-
-                break;
-            }
-
-            flag = AST_FLAG_INTRINSIC;
-        } break;
-
-        case TOK_KW_FOREIGN: {
-            if (flags & AST_FLAG_INTRINSIC) {
-                diagnostic_add_token(
-                    thread_context.diagnostic_engine,
-                    p->file,
-                    DIAG_ERROR,
-                    &token,
-                    DIAG_LOC_WHOLE_TOK,
-                    "invalid function modifier",
-                    "cannot add foreign modifier to function with intrinsic modifier"
-                );
-
-                break;
-            }
-
-            flag = AST_FLAG_FOREIGN;
-        } break;
-
-        default: {
-            diagnostic_add_token(
-                thread_context.diagnostic_engine,
-                p->file,
-                DIAG_ERROR,
-                &token,
-                DIAG_LOC_WHOLE_TOK,
-                "unexpected token",
-                "expected (noinline | inline | foreign | intrinsic | fn)"
-            );
-
-            flag = AST_FLAG_NONE;
-        } break;
-        }
-
-        if (flag != AST_FLAG_NONE && flags & flag) {
-            diagnostic_add_token(
-                thread_context.diagnostic_engine,
-                p->file,
-                DIAG_ERROR,
-                &token,
-                DIAG_LOC_WHOLE_TOK,
-                "duplicated function attributes",
-                "remove this modifier"
-            );
-        }
-
-        flags |= flag;
-    }
-
-    node->flags |= flags;
 
     parser_advance(p); // advance past `fn`
 
@@ -330,15 +217,95 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
 
     node = parser_get_node(p, id);
 
-    if (parser_check(p, TOK_HASHTAG)) {
+    while (parser_check(p, TOK_HASHTAG)) {
         AstNodeId directive_id  = parse_directive(p);
         AstNode *directive_node = parser_get_node(p, directive_id);
 
-        if (directive_node->kind == AST_MUST_USE_DIRECTIVE) {
-            node = parser_get_node(p, id);
+        node = parser_get_node(p, id);
 
+        switch (directive_node->kind) {
+        case AST_ERROR: {
+            return parser_error(p, id, RECOVERY_DECLARATION);
+        }
+
+        case AST_MUST_USE_DIRECTIVE: {
             node->flags |= AST_FLAG_MUST_USE;
-        } else {
+            break;
+        }
+
+        case AST_FOREIGN_DIRECTIVE: {
+            if (node->flags & AST_FLAG_INTRINSIC) {
+                diagnostic_add_token_span(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    directive_node->tokens,
+                    "invalid function modifier",
+                    "cannot add #foreign modifier to function with #intrinsic modifier"
+                );
+
+                return parser_error(p, id, RECOVERY_DECLARATION);
+            }
+
+            node->flags |= AST_FLAG_FOREIGN;
+            break;
+        }
+
+        case AST_INTRINSIC_DIRECTIVE: {
+            if (node->flags & AST_FLAG_FOREIGN) {
+                diagnostic_add_token_span(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    directive_node->tokens,
+                    "invalid function modifier",
+                    "cannot add #intrinsic modifier to function with #foreign modifier"
+                );
+
+                return parser_error(p, id, RECOVERY_DECLARATION);
+            }
+
+            node->flags |= AST_FLAG_INTRINSIC;
+            break;
+        }
+
+        case AST_INLINE_DIRECTIVE: {
+            if (node->flags & AST_FLAG_NOINLINE) {
+                diagnostic_add_token_span(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    directive_node->tokens,
+                    "invalid function modifier",
+                    "cannot add #inline modifier to function with #noinline modifier"
+                );
+
+                return parser_error(p, id, RECOVERY_DECLARATION);
+            }
+
+            node->flags |= AST_FLAG_INLINE;
+            break;
+        }
+
+        case AST_NOINLINE_DIRECTIVE: {
+            if (node->flags & AST_FLAG_INLINE) {
+                diagnostic_add_token_span(
+                    thread_context.diagnostic_engine,
+                    p->file,
+                    DIAG_ERROR,
+                    directive_node->tokens,
+                    "invalid function modifier",
+                    "cannot add #noinline modifier to function with #inline modifier"
+                );
+
+                return parser_error(p, id, RECOVERY_DECLARATION);
+            }
+
+            node->flags |= AST_FLAG_NOINLINE;
+            break;
+        }
+
+        default: {
             diagnostic_add_token_span(
                 thread_context.diagnostic_engine,
                 p->file,
@@ -347,6 +314,9 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
                 "invalid directive for function",
                 "this directive is not allowed on functions"
             );
+
+            return parser_error(p, id, RECOVERY_DECLARATION);
+        }
         }
     }
 

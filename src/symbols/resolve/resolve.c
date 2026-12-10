@@ -1229,6 +1229,44 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
 
     symbol->as.variable_symbol.type_id = node->resolved_type_id;
 
+    if (node->as.variable_decl.alignment_directive != AST_NODE_ID_NONE) {
+        AstNodeId directive_id  = node->as.variable_decl.alignment_directive;
+        AstNode *directive_node = &r->file->ast.nodes[directive_id];
+
+        AstNodeId expr_id  = directive_node->as.align_directive.expr;
+        AstNode *expr_node = &r->file->ast.nodes[expr_id];
+
+        CompileTimeValue alignment = interpreter_eval_node(&r->ws->interpreter, r->file, expr_id);
+
+        if (alignment.kind == COMPILE_TIME_ERROR) {
+            result = false;
+
+            diagnostic_add_token_span(
+                &driver.global_diagnostic_engine,
+                r->file,
+                DIAG_ERROR,
+                expr_node->tokens,
+                "#align value is not a compile time constant",
+                "this value must be known at compile time"
+            );
+        } else {
+            if (alignment.kind != COMPILE_TIME_INTEGER) {
+                result = false;
+
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    expr_node->tokens,
+                    "#align value is not an integer",
+                    "this value must be know an integer"
+                );
+            } else {
+                modify_ast_node_from_compile_time_value(&r->ws->interpreter, alignment, directive_id);
+            }
+        }
+    }
+
     /*
      *
      * Restore the state
