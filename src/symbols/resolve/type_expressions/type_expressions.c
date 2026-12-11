@@ -9,6 +9,7 @@
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/expressions.h"
+#include "symbols/resolve/resolve.h"
 #include "symbols/resolve/types.h"
 #include "symbols/symbol/kinds.h"
 #include "symbols/symbol/symbol.h"
@@ -223,6 +224,10 @@ static TypeId resolve_base_type(Resolver *r, AstNodeId id) {
                 "expected a type"
             );
 
+            return TYPE_ID_NONE;
+        }
+
+        if (!resolve_symbol(r->ws, member_symbol_id)) {
             return TYPE_ID_NONE;
         }
 

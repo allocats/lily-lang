@@ -7,7 +7,8 @@ Link: https://en.cppreference.com/c/header/stdio
 */
 
 // 1. Types
-FILE :: struct {}
+FILE   :: struct {}
+fpos_t :: struct {}
 
 // 2. Streams
 stdin:  *FILE #foreign;
@@ -38,6 +39,35 @@ puts    :: fn(str: *u8) -> i32 #foreign;
 ungetc  :: fn(ch: i32, stream: *FILE) -> i32 #foreign;
 
 // 6. Formatted Input/Output
-fprintf :: fn(stream: *FILE, fmt: *u8, args: ...) -> i32 #foreign;
-vprintf :: fn(fmt: *u8, ap: va_list) -> i32 #foreign;
-printf  :: fn(fmt: *u8, args: ...) -> i32 #foreign;
+fscanf  :: fn(stream: *FILE, format: *u8, args: ...) -> i32 #foreign;
+sscanf  :: fn(buffer: *u8, format: *u8, args: ...) -> i32 #foreign;
+scanf   :: fn(format: *u8, args: ...) -> i32 #foreign;
+
+fprintf  :: fn(stream: *FILE, format: *u8, args: ...) -> i32 #foreign;
+printf   :: fn(format: *u8, args: ...) -> i32 #foreign;
+sprintf  :: fn(buffer: *u8, format: *u8, args: ...) -> i32 #foreign;
+snprintf :: fn(buffer: *u8, size: usize, format: *u8, args: ...) -> i32 #foreign;
+
+vprintf   :: fn(format: *u8, ap: va_list) -> i32 #foreign;
+vfprintf  :: fn(stream: *FILE, format: *u8, ap: va_list) -> i32 #foreign;
+vsprintf  :: fn(buffer: *u8, format: *u8, ap: va_list) -> i32 #foreign;
+vsnprintf :: fn(buffer: *u8, size: usize, format: *u8, ap: va_list) -> i32 #foreign;
+
+// 7. File Positioning
+ftell   :: fn(stream: *FILE) -> i32 #foreign;
+fgetpos :: fn(stream: *FILE, position: *fpos_t) -> i32 #foreign;
+fseek   :: fn(stream: *FILE, offset: i32, origin: i32) -> i32 #foreign;
+fsetpos :: fn(stream: *FILE, position: *fpos_t) -> i32 #foreign;
+rewind  :: fn(stream: *FILE) #foreign;
+
+// 8. File Operations
+remove  :: fn(path: *u8) -> i32 #foreign;
+rename  :: fn(path: *u8, new_name: *u8) -> i32 #foreign;
+tmpfile :: fn() -> *FILE #foreign;
+tmpnam  :: fn(path: *u8) -> *u8 #foreign;
+
+// 9. Error Handling
+clearerr :: fn(stream: *FILE) #foreign;
+feof     :: fn(stream: *FILE) -> i32 #foreign;
+ferror   :: fn(stream: *FILE) -> i32 #foreign;
+perror   :: fn(str: *u8) #foreign;
