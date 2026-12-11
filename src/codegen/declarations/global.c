@@ -1,4 +1,5 @@
 #include "ast/kinds.h"
+#include "ast/types.h"
 #include "codegen/declarations/declarations.h"
 #include "codegen/expressions/expressions.h"
 #include "codegen/types/types.h"
@@ -44,6 +45,10 @@ LLVMValueRef codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
 
     if (node->flags & AST_FLAG_FOREIGN) {
         LLVMSetLinkage(variable, LLVMExternalLinkage);
+    }
+
+    if (node->flags & AST_FLAG_CONSTANT) {
+        LLVMSetGlobalConstant(variable, true);
     }
 
     ctx->symbol_map[node->resolved_symbol_id] = variable;

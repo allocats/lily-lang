@@ -130,7 +130,7 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
         return false;
     }
 
-    if (symbol->flags & AST_FLAG_CONSTANT) {
+    if (symbol->flags & AST_FLAG_CONSTANT && !(symbol->flags & AST_FLAG_FOREIGN)) {
         assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
 
         AstNodeId init_expr_id = node->as.variable_decl.init_expr;
