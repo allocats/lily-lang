@@ -209,10 +209,29 @@ static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node) {
 
     switch (symbol->kind) {
     case SYMBOL_VARIABLE: {
-        LLVMValueRef address = ctx->symbol_map[symbol_id];
-        assert(address != null);
+        LLVMValueRef address = null;
 
         LLVMTypeRef type = type_to_llvm_type(symbol->as.variable_symbol.type_id);
+
+        if (symbol->file_id != ctx->file->id) {
+            File *current_file = ctx->file;
+            File *globals_file = ctx->ws->file_interner.entries[symbol->file_id]; 
+
+            AstNode *globals_node = &globals_file->ast.nodes[symbol->ast_node_id];
+
+            ctx->file = globals_file;
+
+            address = codegen_global_variable(ctx, globals_node);
+
+            ctx->file = current_file;
+
+        } else {
+            address = ctx->symbol_map[symbol_id];
+        }
+
+        if (address == null) {
+            return null;
+        }
 
         if (type_is_large(ctx, type)) {
             return address;

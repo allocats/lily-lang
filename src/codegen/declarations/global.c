@@ -8,12 +8,15 @@
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
 
-bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
+LLVMValueRef codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
+
+    str8 name = ctx->ws->global_string_interner.entries[node->as.variable_decl.name].str;
 
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
     LLVMValueRef variable = LLVMAddGlobal(ctx->llvm_module, type, "");
+    LLVMSetValueName2(variable, name.ptr, name.len);
 
     LLVMValueRef value = LLVMConstNull(type);
 
@@ -24,7 +27,7 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
         value = codegen_expression(ctx, value_node);
 
         if (!value) {
-            return false;
+            return null;
         }
 
         LLVMSetInitializer(variable, value);
@@ -45,5 +48,5 @@ bool codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
 
     ctx->symbol_map[node->resolved_symbol_id] = variable;
 
-    return true;
+    return variable;
 }

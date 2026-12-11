@@ -407,13 +407,12 @@ static bool codegen_ast(CodegenCtx *ctx) {
 static bool codegen_node(CodegenCtx *ctx, const AstNode *node) {
     switch (node->kind) {
     case AST_FUNCTION_DECL:
-        return codegen_function(ctx, node);
+        return codegen_function(ctx, node) != null ? true : false;
 
     case AST_VARIABLE_DECL:
-        return codegen_global_variable(ctx, node);
+        return codegen_global_variable(ctx, node) != null ? true : false;
 
     default:
         return true;
-        // UNREACHABLE("Impossible top level node %s", AST_KIND_STRINGS[node->kind]);
     }
 }

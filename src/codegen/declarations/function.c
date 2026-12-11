@@ -141,14 +141,14 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
     return function;
 }
 
-bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
+LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
     SymbolId symbol_id = node->resolved_symbol_id;
     assert(symbol_id != GLOBAL_SYMBOL_ID_NONE);
 
     LLVMValueRef function = codegen_function_signature(ctx, symbol_id);
 
     if (function == null) {
-        return false;
+        return null;
     }
 
     ctx->current_function = function;
@@ -156,7 +156,7 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[symbol_id];
 
     if (symbol->flags & AST_FLAG_FOREIGN || symbol->flags & AST_FLAG_INTRINSIC) {
-        return true;
+        return function;
     }
 
     bool is_variadic = symbol->flags & AST_FLAG_VARIADIC;
@@ -295,7 +295,7 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
     const BlockResult result = codegen_block(ctx, block);
 
     if (result == BLOCK_ERROR) {
-        return false;
+        return null;
     }
 
     if (result == BLOCK_NOT_TERMINATED) {
@@ -336,7 +336,7 @@ bool codegen_function(CodegenCtx *ctx, const AstNode *node) {
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, declaration_block);
     LLVMBuildBr(ctx->llvm_builder, entry_block);
 
-    return true;
+    return function;
 }
 
 /* 
