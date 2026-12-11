@@ -38,6 +38,10 @@ static void lex_char_lit(Lexer *lexer);
 static void lex_string_lit(Lexer *lexer);
 static void lex_invalid(Lexer *lexer);
 
+static bool character_is_hex(const char *cursor);
+static bool character_is_octal(const char *cursor);
+static bool character_is_binary(const char *cursor);
+
 static Token *tokens_get_new_token(Lexer *lexer);
 
 typedef void (*LexFn)(Lexer *);
@@ -280,9 +284,6 @@ static void lex_word(Lexer *lexer) {
 
     case 7: {
         switch (start[0]) {
-        // case 'f':
-        //     token->kind = (memcmp(start, "foreign", 7) == 0) ? TOK_KW_FOREIGN : TOK_IDENTIFIER;
-        //     break;
         case 's':
             token->kind = (memcmp(start, "size_of", 7) == 0) ? TOK_KW_SIZE_OF : TOK_IDENTIFIER;
             break;
@@ -323,9 +324,101 @@ static void lex_number(Lexer *lexer) {
     const char *cursor = lexer->cursor;
     const char *start  = cursor;
 
+    token->kind  = TOK_INTEGER_LIT;
+    token->start = start - buffer_ptr;
+
     bool is_floating_point = false;
 
-    while (IS_DIGIT(*cursor)) {
+    if (*start == '0') {
+        char c = *(start + 1);
+
+        const char *value_cursor = start + 2;
+
+        if (c == 'x') {
+            while (character_is_hex(value_cursor)) {
+                value_cursor += 1;
+            }
+
+            token->length = value_cursor - start;
+            lexer->cursor = value_cursor;
+
+            if (IS_ALPHA(*value_cursor)) {
+                token->kind = TOK_ERROR;
+                token->length = value_cursor - start;
+
+                lexer->cursor = value_cursor;
+                lexer->file->stage = FILE_ERROR;
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    lexer->file,
+                    DIAG_ERROR,
+                    token,
+                    DIAG_LOC_END_OF_TOK,
+                    "invalid hex value",
+                    "hex values range from '0' -> '9', 'A' -> 'F', or 'a' -> 'f'"
+                );
+            }
+
+            return;
+        } else if (c == 'o') {
+            while (character_is_octal(value_cursor)) {
+                value_cursor += 1;
+            }
+
+            token->length = value_cursor - start;
+            lexer->cursor = value_cursor;
+
+            if (IS_ALPHA_NUMERIC(*value_cursor)) {
+                token->kind = TOK_ERROR;
+                token->length = value_cursor - start;
+
+                lexer->cursor = value_cursor;
+                lexer->file->stage = FILE_ERROR;
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    lexer->file,
+                    DIAG_ERROR,
+                    token,
+                    DIAG_LOC_END_OF_TOK,
+                    "invalid octal value",
+                    "octal values range from '0' -> '7'"
+                );
+            }
+
+            return;
+        } else if (c == 'b') {
+            while (character_is_binary(value_cursor)) {
+                value_cursor += 1;
+            }
+
+            token->length = value_cursor - start;
+            lexer->cursor = value_cursor;
+
+            if (IS_ALPHA_NUMERIC(*value_cursor)) {
+                token->kind = TOK_ERROR;
+                token->length = value_cursor - start;
+
+                lexer->cursor = value_cursor;
+                lexer->file->stage = FILE_ERROR;
+
+                diagnostic_add_token(
+                    thread_context.diagnostic_engine,
+                    lexer->file,
+                    DIAG_ERROR,
+                    token,
+                    DIAG_LOC_END_OF_TOK,
+                    "invalid binary value",
+                    "binary values are '0' or '1'"
+                );
+            }
+
+            return;
+        }
+    }
+
+    while (IS_DIGIT(*cursor) || *cursor == '_') {
         cursor += 1;
     }
 
@@ -334,13 +427,12 @@ static void lex_number(Lexer *lexer) {
 
         cursor += 1;
 
-        while (IS_DIGIT(*cursor)) {
+        while (IS_DIGIT(*cursor) || *cursor == '_') {
             cursor += 1;
         }
     }
 
     token->kind   = is_floating_point ? TOK_FLOAT_LIT : TOK_INTEGER_LIT;
-    token->start  = start - buffer_ptr;
     token->length = cursor - start;
 
     lexer->cursor = cursor;
@@ -940,6 +1032,21 @@ static void lex_invalid(Lexer *lexer) {
     );
 
     lexer->cursor = cursor;
+}
+
+static bool character_is_hex(const char *cursor) {
+    return (*cursor >= '0' && *cursor <= '9') || 
+           (*cursor >= 'a' && *cursor <= 'f') || 
+           (*cursor >= 'A' && *cursor <= 'F') ||
+           (*cursor == '_');
+}
+
+static bool character_is_octal(const char *cursor) {
+    return (*cursor >= '0' && *cursor <= '7') || (*cursor == '_');
+}
+
+static bool character_is_binary(const char *cursor) {
+    return *cursor == '0' || *cursor == '1' || *cursor == '_';
 }
 
 static bool delimiter_matches(TokenKind open, TokenKind close) {
