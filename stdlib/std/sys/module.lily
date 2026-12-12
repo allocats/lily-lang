@@ -1,2 +1,0 @@
-abort :: fn() #foreign;
-exit  :: fn(code: i32) #foreign;

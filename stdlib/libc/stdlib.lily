@@ -1,6 +1,51 @@
-malloc        :: fn(size_in_bytes: usize) -> *void #must_use #foreign;
-realloc       :: fn(ptr: *void, size_in_bytes: usize) -> *void #must_use #foreign;
-calloc        :: fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #must_use #foreign;
-aligned_alloc :: fn(alignment: usize, size_in_bytes: usize) -> *void #must_use #foreign;
+/*
 
-free :: fn(ptr: *void) #foreign;
+Interfacing with <string.h> through lily
+
+Link: https://en.cppreference.com/c/header/stdlib
+
+*/
+
+// C actually does not define the order of quot and rem...
+// So it can appear in any order, yeah good luck with that
+div_t   :: struct { quot: i32; rem: i32; }
+ldiv_t  :: struct { quot: i64; rem: i64; }
+lldiv_t :: struct { quot: i64; rem: i64; }
+
+// 1. Memory management
+aligned_alloc :: fn(alignment: usize, size: usize) -> *void #must_use #foreign;
+calloc        :: fn(count: usize, size: usize) -> *void #must_use #foreign;
+malloc        :: fn(size: usize) -> *void #must_use #foreign;
+realloc       :: fn(ptr: *void, new_size: usize) -> *void #must_use #foreign;
+free          :: fn(ptr: *void) #foreign;
+
+// 2. Environment
+abort      :: fn() #foreign;
+exit       :: fn(status: i32) #foreign;
+getenv     :: fn(name: *u8) -> *u8 #foreign;
+system     :: fn(str: *u8) -> i32 #foreign;
+quick_exit :: fn(status: i32) #foreign;
+
+// 3. Conversions
+atof     :: fn(ptr: *u8) -> f64 #foreign;
+atoi     :: fn(ptr: *u8) -> i32 #foreign;
+atol     :: fn(ptr: *u8) -> i64 #foreign;
+atoll    :: fn(ptr: *u8) -> i64 #foreign; 
+strtod   :: fn(ptr: *u8, endptr: **u8) -> f64 #foreign;
+strtof   :: fn(ptr: *u8, endptr: **u8) -> f32 #foreign;
+strtol   :: fn(ptr: *u8, endptr: **u8, base: i32) -> i64 #foreign;
+strtoll  :: fn(ptr: *u8, endptr: **u8, base: i32) -> i64 #foreign;
+strtoul  :: fn(ptr: *u8, endptr: **u8, base: i32) -> u64 #foreign;
+strtoull :: fn(ptr: *u8, endptr: **u8, base: i32) -> u64 #foreign;
+
+// 4. Integer Arithmetic
+abs   :: fn(value: i32) -> i32 #foreign;
+labs  :: fn(value: i64) -> i64 #foreign;
+llabs :: fn(value: i64) -> i64 #foreign;
+div   :: fn(numerator: i32, denominator: i32) -> div_t #foreign;
+ldiv  :: fn(numerator: i64, denominator: i64) -> ldiv_t #foreign;
+lldiv :: fn(numerator: i64, denominator: i64) -> lldiv_t #foreign;
+
+// 5. Random
+rand  :: fn() -> i32 #foreign;
+srand :: fn(seed: u32) #foreign;

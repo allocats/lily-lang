@@ -331,7 +331,7 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
                 p->file,
                 DIAG_ERROR,
                 &previous,
-                DIAG_LOC_WHOLE_TOK,
+                DIAG_LOC_END_OF_TOK,
                 "expected ';'",
                 "add a ';' here"
             );

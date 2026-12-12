@@ -1,1 +1,37 @@
-memcmp :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: isize) -> i32 #foreign;
+/*
+
+Interfacing with <string.h> through lily
+
+Link: https://en.cppreference.com/c/header/string
+
+*/
+
+// 1. String Manipulation
+strcpy  :: fn(dest: *u8, src: *u8) -> *u8 #foreign;
+strncpy :: fn(dest: *u8, src: *u8, len: usize) -> *u8 #foreign;
+strcat  :: fn(dest: *u8, src: *u8) -> *u8 #foreign;
+strncat :: fn(dest: *u8, src: *u8, len: usize) -> *u8 #foreign;
+strdup  :: fn(str: *u8) -> *u8 #foreign;
+strndup :: fn(str: *u8, length: *u8) -> *u8 #foreign;
+
+// 2. String examination
+strlen  :: fn(str: *u8) -> usize #foreign;
+strnlen :: fn(str: *u8, max_length: usize) -> usize #foreign;
+strcmp  :: fn(lhs: *u8, rhs: *u8) -> i32 #foreign;
+strncmp :: fn(lhs: *u8, rhs: *u8, length: usize) -> i32 #foreign;
+strcoll :: fn(lhs: *u8, rhs: *u8) -> i32 #foreign;
+strchr  :: fn(str: *u8, ch: i32) -> *u8 #foreign;
+strrchr :: fn(str: *u8, ch: i32) -> *u8 #foreign;
+strspn  :: fn(dest: *u8, src: *u8) -> usize #foreign;
+strcspn :: fn(dest: *u8, src: *u8) -> usize #foreign;
+strpbrk :: fn(dest: *u8, break_set: *u8) -> *u8 #foreign;
+strstr  :: fn(str: *u8, sub_str: *u8) -> *u8 #foreign;
+strtok  :: fn(str: *u8, delimiter: *u8) -> *u8 #foreign;
+
+// 3. Array Manipulation
+memchr  :: fn(ptr: *void, ch: i32, size: usize) -> *void #foreign;
+memcmp  :: fn(lhs: *void, rhs: *void, size: usize) -> i32 #foreign;
+memccpy :: fn(dest: *void, src: *void, ch: i32, size: usize) -> *void #foreign;
+
+// 4. Misc.
+strerror :: fn(code: i32) -> *u8 #foreign;

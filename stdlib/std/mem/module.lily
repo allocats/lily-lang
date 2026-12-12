@@ -65,6 +65,6 @@ free :: fn(ptr: *void) {
     libc.free(ptr);
 }
 
-compare :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: isize) -> bool {
+compare :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: usize) -> bool {
     return libc.memcmp(ptr_a, ptr_b, size_in_bytes) == 0;
 }

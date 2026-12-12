@@ -1,9 +1,12 @@
 #import "std/io";
 #import "std/sys";
 
+libc :: #import "libc";
+
 assert :: fn(expression: bool, msg: string) {
     if !expression {
         println("Runtime assertion: %.*s", msg.len, msg.ptr);
-        abort();
+
+        libc.abort();
     }
 }
