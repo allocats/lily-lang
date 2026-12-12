@@ -784,7 +784,7 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
 
         // ===== Union type =====
         LLVMTypeRef union_type   = type_to_llvm_type(type_id);
-        u32 union_type_alignment = type_get_alignment(ctx, node->resolved_type_id);
+        u32 union_type_alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, union_type);
         bool union_is_large      = type_is_large(ctx, union_type);
 
         const AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[0];

@@ -13,8 +13,7 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
-#include <stdio.h>
-
+#include <llvm-c/Target.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
 
@@ -188,7 +187,7 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
 
         LLVMTypeRef parameter_type     = type_to_llvm_type(parameter_type_id);
         LLVMValueRef parameter_address = LLVMBuildAlloca(ctx->llvm_builder, parameter_type, "");
-        LLVMSetAlignment(parameter_address, type_get_alignment(ctx, parameter_type_id));
+        LLVMSetAlignment(parameter_address, LLVMABIAlignmentOfType(ctx->llvm_data_target, parameter_type));
 
         ctx->symbol_map[parameter_id] = parameter_address;
     }
@@ -265,14 +264,15 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
         assert(intrinsic_id != 0);
 
         LLVMTypeRef va_start_overload_types[] = {LLVMPointerTypeInContext(ctx->llvm_ctx, 0)};
-        LLVMValueRef va_start_fn              = LLVMGetIntrinsicDeclaration(
+
+        LLVMValueRef va_start_fn = LLVMGetIntrinsicDeclaration(
             ctx->llvm_module,
             intrinsic_id,
             va_start_overload_types,
             1
         );
 
-        LLVMTypeRef param_types[] = {LLVMPointerTypeInContext(ctx->llvm_ctx, 0)};
+        LLVMTypeRef param_types[] = { LLVMPointerTypeInContext(ctx->llvm_ctx, 0) };
         LLVMTypeRef va_start_type = LLVMFunctionType(LLVMVoidTypeInContext(ctx->llvm_ctx), param_types, 1, 0);
 
         LLVMValueRef args[] = {ap_address};
@@ -305,8 +305,9 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
             const u32 intrinsic_id = LLVMLookupIntrinsicID("llvm.va_end", sizeof("llvm.va_end") - 1);
             assert(intrinsic_id != 0);
 
-            LLVMTypeRef va_end_overload_types[] = {LLVMPointerTypeInContext(ctx->llvm_ctx, 0)};
-            LLVMValueRef va_end_fn              = LLVMGetIntrinsicDeclaration(
+            LLVMTypeRef va_end_overload_types[] = { LLVMPointerTypeInContext(ctx->llvm_ctx, 0) };
+
+            LLVMValueRef va_end_fn = LLVMGetIntrinsicDeclaration(
                 ctx->llvm_module,
                 intrinsic_id,
                 va_end_overload_types,

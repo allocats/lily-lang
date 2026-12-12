@@ -13,6 +13,7 @@
 
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
+#include <string.h>
 
 extern thread_local ThreadContext thread_context;
 
@@ -70,6 +71,15 @@ static LLVMTypeRef struct_type_to_llvm_type(TypeId id) {
     const Type *type     = &ctx->ws->type_table.entries[id];
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[type->symbol_id];
 
+    // get the name
+    str8 str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
+    char *name = strndup(str.ptr, str.len);
+
+    LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name);
+
+    // set this incase the field uses it (*foo)
+    ctx->type_map[id] = llvm_type;
+
     const bool is_packed = symbol->flags & AST_FLAG_PACKED;
 
     u32 field_count = type->as.struct_type.field_count;
@@ -85,21 +95,10 @@ static LLVMTypeRef struct_type_to_llvm_type(TypeId id) {
         llvm_field_types[i] = llvm_field_type;
     }
 
-    // get the name
-    str8 name_str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
-
-    // null terminate the string temporarily
-    char putback                   = *(name_str.ptr + name_str.len);
-    *(name_str.ptr + name_str.len) = 0;
-
-    LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name_str.ptr);
-
-    // putback the char
-    *(name_str.ptr + name_str.len) = putback;
-
     LLVMStructSetBody(llvm_type, llvm_field_types, field_count, is_packed);
 
     lily_free(llvm_field_types);
+    lily_free(name);
 
     return llvm_type;
 }
@@ -115,18 +114,14 @@ static LLVMTypeRef union_type_to_llvm_type(TypeId id) {
     LLVMTypeRef byte_array = LLVMArrayType2(LLVMInt8TypeInContext(ctx->llvm_ctx), type->size);
 
     // get the name
-    str8 name_str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
+    str8 str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
+    char *name = strndup(str.ptr, str.len);
 
-    // null terminate the string temporarily
-    char putback                   = *(name_str.ptr + name_str.len);
-    *(name_str.ptr + name_str.len) = 0;
-
-    LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name_str.ptr);
-
-    // putback the char
-    *(name_str.ptr + name_str.len) = putback;
+    LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name);
 
     LLVMStructSetBody(llvm_type, &byte_array, 1, is_packed);
+
+    lily_free(name);
 
     return llvm_type;
 }
@@ -164,10 +159,6 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
 
 inline bool type_is_string(CodegenCtx *ctx, TypeId id) {
     return id == ctx->ws->builtin_types.type_string;
-}
-
-inline u32 type_get_alignment(CodegenCtx *ctx, TypeId id) {
-    return ctx->ws->type_table.entries[id].alignment;
 }
 
 bool type_is_large(CodegenCtx *ctx, LLVMTypeRef type) {
