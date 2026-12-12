@@ -21,8 +21,8 @@ void token_array_init(TokenArray *array, u64 capacity) {
 
     u64 size = sizeof(Token) * capacity;
 
-    array->items    = lily_alloc(size);
-    array->count    = 0;
+    array->items = lily_alloc(size);
+    array->count = 0;
     array->capacity = capacity;
 
     debug_log("Created new token array with capacty %lu", capacity);
@@ -45,24 +45,24 @@ inline void token_array_destroy(TokenArray *array) {
 u64 get_integer_literal_from_token(File *file, Token token) {
     char *start = file->buffer.ptr + token.start;
 
-    u32 base          = 10;
+    u32 base = 10;
     u32 prefix_length = 0;
 
     const char *help = "the maximum integer is '18446744073709551615'";
 
     if (token.length >= 2 && start[0] == '0') {
         if (start[1] == 'x') {
-            base          = 16;
+            base = 16;
             prefix_length = 2;
 
             help = "the maximum hexadecimal integer value is '0xffffffffffffffffff'";
         } else if (start[1] == 'b') {
-            base          = 2;
+            base = 2;
             prefix_length = 2;
 
             help = "the maximum binary integer value is 64 digits long";
         } else if (start[1] == 'o') {
-            base          = 8;
+            base = 8;
             prefix_length = 2;
 
             help = "the maximum octal integer value is '0x1777777777777777777777'";
@@ -136,7 +136,7 @@ u64 get_integer_literal_from_token(File *file, Token token) {
 
 f64 get_floating_literal_from_token(File *file, Token token) {
     char *start = file->buffer.ptr + token.start;
-    char *end   = start + token.length;
+    char *end = start + token.length;
 
     char putback = *end;
 

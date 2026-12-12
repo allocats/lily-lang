@@ -1,5 +1,5 @@
 AlignAfterOpenBracket: BlockIndent
-AlignConsecutiveAssignments: Consecutive
+# AlignConsecutiveAssignments: Consecutive
 AllowAllArgumentsOnNextLine: false
 AllowAllParametersOfDeclarationOnNextLine: false
 BasedOnStyle: LLVM
