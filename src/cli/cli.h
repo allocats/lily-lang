@@ -1,7 +1,6 @@
 #ifndef LILY_CLI_H
 #define LILY_CLI_H
 
-#include "utils/timer.h"
 #include "workspace/types.h"
 
 extern const char *ANSI_RED;
@@ -20,9 +19,6 @@ void cli_print_version(void);
 void cli_print_usage(const char *arg);
 
 void cli_print_home_error(const char *arg);
-
-[[deprecated("Use workspaces")]]
-void cli_print_compiler_stats(Timer *frontend_timer, Timer *backend_timer, Timer *linker_timer);
 
 void cli_print_workspace_stats(const Workspace *ws);
 

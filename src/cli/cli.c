@@ -54,19 +54,6 @@ void cli_print_home_error(const char *arg) {
     fflush(stderr);
 }
 
-void cli_print_compiler_stats(Timer *frontend_timer, Timer *backend_timer, Timer *linker_timer) {
-    f64 frontend_time = timer_elapsed_seconds(frontend_timer);
-    f64 backend_time  = timer_elapsed_seconds(backend_timer);
-    f64 linker_time   = timer_elapsed_seconds(linker_timer);
-
-    fprintf(stdout, "\nFrontend time: %.6fs\n", frontend_time);
-    fprintf(stdout, "Backend time: %.6fs\n", backend_time);
-    fprintf(stdout, "Linker time: %.6fs\n\n", linker_time);
-    fprintf(stdout, "Total time: %.6fs\n\n", frontend_time + backend_time + linker_time);
-
-    fflush(stdout);
-}
-
 void cli_print_workspace_stats(const Workspace *ws) {
     u32 file_count          = ws->file_interner.count;
     u32 total_lines_of_code = 0;
