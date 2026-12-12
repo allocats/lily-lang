@@ -91,6 +91,58 @@ my_array: [120]i32; // array, the size expression can be any compile time expres
 
 - `string` - A `pointer & length` struct string used to represent strings, strings are 16 bytes on x86-64 systems
 
+## Literals
+
+### String Literals
+
+String literals are delimited by double quotes
+
+Example
+
+```
+"This is a string!"
+```
+
+### Character Literals
+
+Character literals are delimited by single quotes
+
+Example
+
+```
+'c'
+'a'
+'\n'
+'\0'
+```
+
+### Numbers
+
+Numeric literals can be written with underscores, `_`, to help improve the readability of literals 
+
+```
+x :: 1_000_000;
+```
+
+Furthermore integer literals can be prefixed to use a different base, `0b` for binary, `0x` for hexadecimal and `0o` for octal bases.
+
+Example
+
+```
+base_16 :: 0xffff_ffff;
+base_10 :: 123_123;
+base_8  :: 0o123_777;
+base_2  :: 0b1010_0011;
+```
+
+Floating point literals are not prefixed or suffixed, as of the time of writing only base 10 can be used for floating points, and determined by the presence of `.`.
+
+Example
+
+```
+floating_point :: 0.1234_5678;
+```
+
 ## Variable Declarations
 
 Declaring variables can be done in a few ways. Lily has basic type inference only at the declaration level meaning types can be omitted in a variable declaration if an intialiser is specified. As of the time of writing, shadowing is not allowed within lily.
