@@ -9,6 +9,7 @@
 #include "types/entries/kinds.h"
 #include "types/table/table.h"
 #include "types/table/types.h"
+#include "utils/macros.h"
 #include "workspace/types.h"
 
 #include <assert.h>
@@ -30,12 +31,12 @@ void type_table_register_builtin_types(
 
         TypeId id = type_table_intern_nominal(table, TYPE_BASE, symbol_id);
 
-        table->entries[id].size      = type.size;
+        table->entries[id].size = type.size;
         table->entries[id].alignment = type.alignment;
 
         Symbol *symbol = &symbol_table->symbols[symbol_id];
 
-        symbol->state                  = RESOLVE_RESOLVED;
+        symbol->state = RESOLVE_RESOLVED;
         symbol->as.type_symbol.type_id = id;
 
         TypeId *pointer_hack = (TypeId *)builtin_ids;
@@ -56,7 +57,7 @@ void type_table_register_builtin_types(
      */
     {
         TypeId u8_ptr_id = type_table_intern_pointer(table, builtin_ids->type_u8);
-        TypeId usize_id  = builtin_ids->type_usize;
+        TypeId usize_id = builtin_ids->type_usize;
 
         StringId name_id = global_string_intern_cstr(interner, "string");
         assert(name_id != GLOBAL_STRING_ID_NONE);
@@ -74,14 +75,14 @@ void type_table_register_builtin_types(
          */
         Type *type = &table->entries[type_id];
 
-        type->as.struct_type.fields      = arena_alloc(&table->gpa, sizeof(TypeId) * 2);
+        type->as.struct_type.fields = arena_alloc(&table->gpa, sizeof(TypeId) * 2);
         type->as.struct_type.field_count = 2;
 
         type->as.struct_type.fields[0] = u8_ptr_id;
         type->as.struct_type.fields[1] = usize_id;
 
-        type->size      = sizeof(u8 *) + sizeof(usize);
-        type->alignment = alignof(u8 *) + alignof(usize);
+        type->size = sizeof(u8 *) + sizeof(usize);
+        type->alignment = MAX(alignof(u8 *), alignof(usize));
 
         /*
          *
@@ -90,11 +91,11 @@ void type_table_register_builtin_types(
          */
         Symbol *symbol = &symbol_table->symbols[symbol_id];
 
-        symbol->kind  = SYMBOL_STRUCT;
+        symbol->kind = SYMBOL_STRUCT;
         symbol->state = RESOLVE_RESOLVED;
 
-        symbol->as.struct_symbol.fields           = arena_alloc(&symbol_table->symbol_data_arena, sizeof(SymbolId) * 2);
-        symbol->as.struct_symbol.field_count      = 2;
+        symbol->as.struct_symbol.fields = arena_alloc(&symbol_table->symbol_data_arena, sizeof(SymbolId) * 2);
+        symbol->as.struct_symbol.field_count = 2;
         symbol->as.struct_symbol.resolved_type_id = type_id;
 
         /*
@@ -125,10 +126,10 @@ void type_table_register_builtin_types(
 
         Symbol *ptr_symbol = &symbol_table->symbols[ptr_field_id];
 
-        ptr_symbol->kind  = SYMBOL_FIELD;
+        ptr_symbol->kind = SYMBOL_FIELD;
         ptr_symbol->state = RESOLVE_RESOLVED;
 
-        ptr_symbol->as.field_symbol.index   = 0;
+        ptr_symbol->as.field_symbol.index = 0;
         ptr_symbol->as.field_symbol.type_id = u8_ptr_id;
 
         /*
@@ -138,10 +139,10 @@ void type_table_register_builtin_types(
          */
         Symbol *len_symbol = &symbol_table->symbols[len_field_id];
 
-        len_symbol->kind  = SYMBOL_FIELD;
+        len_symbol->kind = SYMBOL_FIELD;
         len_symbol->state = RESOLVE_RESOLVED;
 
-        len_symbol->as.field_symbol.index   = 1;
+        len_symbol->as.field_symbol.index = 1;
         len_symbol->as.field_symbol.type_id = usize_id;
 
         // Refetch the struct symbol as it could have been moved in a reallocation
@@ -167,9 +168,9 @@ void builtin_scopes_init(Workspace *ws) {
 
         Symbol *symbol = &ws->global_symbol_table.symbols[symbol_id];
 
-        symbol->kind                      = SYMBOL_BUILTIN;
-        symbol->state                     = RESOLVE_RESOLVED;
-        symbol->as.builtin_symbol.kind    = BUILTIN_ARRAY_LENGTH;
+        symbol->kind = SYMBOL_BUILTIN;
+        symbol->state = RESOLVE_RESOLVED;
+        symbol->as.builtin_symbol.kind = BUILTIN_ARRAY_LENGTH;
         symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
     }
 }
