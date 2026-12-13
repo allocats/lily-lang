@@ -4,6 +4,7 @@
 #include "ast/kinds.h"
 #include "ids.h"
 #include "meowrena/meowrena.h"
+#include "types/conversions/types.h"
 #include "utils/types.h"
 
 /*
@@ -38,10 +39,13 @@ typedef struct {
     AstKind kind;
     AstFlag flags;
 
-    SpanU32 tokens;
+    TypeConversion resolved_type_conversion; 
 
     SymbolId resolved_symbol_id;
     TypeId resolved_type_id;
+    TypeId resolved_converted_type_id;
+
+    SpanU32 tokens;
 
     union {
         /*

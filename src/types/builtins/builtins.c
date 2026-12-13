@@ -31,7 +31,8 @@ void type_table_register_builtin_types(
 
         TypeId id = type_table_intern_nominal(table, TYPE_BASE, symbol_id);
 
-        table->entries[id].size = type.size;
+        table->entries[id].flags     = type.flags;
+        table->entries[id].size      = type.size;
         table->entries[id].alignment = type.alignment;
 
         Symbol *symbol = &symbol_table->symbols[symbol_id];
@@ -172,5 +173,35 @@ void builtin_scopes_init(Workspace *ws) {
         symbol->state = RESOLVE_RESOLVED;
         symbol->as.builtin_symbol.kind = BUILTIN_ARRAY_LENGTH;
         symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
+    }
+
+    {
+        ScopeId slice_scope = global_symbol_table_create_scope(&ws->global_symbol_table);
+
+        ws->builtin_scopes.slice_members = slice_scope;
+
+        StringId pointer_id = global_string_intern_cstr(&ws->global_string_interner, "pointer");
+
+        SymbolId pointer_symbol_id = global_scope_intern(&ws->global_symbol_table, slice_scope, pointer_id);
+        assert(pointer_symbol_id != GLOBAL_SYMBOL_ID_NONE);
+
+        Symbol *pointer_symbol = &ws->global_symbol_table.symbols[pointer_symbol_id];
+
+        pointer_symbol->kind = SYMBOL_BUILTIN;
+        pointer_symbol->state = RESOLVE_RESOLVED;
+        pointer_symbol->as.builtin_symbol.kind = BUILTIN_SLICE_POINTER;
+        pointer_symbol->as.builtin_symbol.type_id = type_table_intern_pointer(&ws->type_table, ws->builtin_types.type_void);
+
+        StringId length_id = global_string_intern_cstr(&ws->global_string_interner, "length");
+
+        SymbolId length_symbol_id = global_scope_intern(&ws->global_symbol_table, slice_scope, length_id);
+        assert(length_symbol_id != GLOBAL_SYMBOL_ID_NONE);
+
+        Symbol *length_symbol = &ws->global_symbol_table.symbols[length_symbol_id];
+
+        length_symbol->kind = SYMBOL_BUILTIN;
+        length_symbol->state = RESOLVE_RESOLVED;
+        length_symbol->as.builtin_symbol.kind = BUILTIN_SLICE_LENGTH;
+        length_symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
     }
 }

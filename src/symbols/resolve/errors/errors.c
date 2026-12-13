@@ -260,6 +260,12 @@ static void type_write(Resolver *r, TypeWriter *tw, TypeId type_id) {
         break;
     }
 
+    case TYPE_SLICE: {
+        type_writer_printf(tw, "[]");
+        type_write(r, tw, type->as.slice_type.element_id);
+        break;
+    }
+
     case TYPE_FUNCTION: {
         TypeFunction *fn = &type->as.function_type;
 

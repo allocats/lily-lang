@@ -7,6 +7,7 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
+#include <string.h>
 
 static constexpr u32 init_cap = 64;
 
@@ -27,6 +28,8 @@ void ast_init(Ast *ast) {
 
     ast->total_declaration_count     = 0;
     ast->top_level_declaration_count = 0;
+
+    memset(ast->nodes, 0, init_cap * sizeof(AstNode));
 
     debug_log("Allocated %lu bytes for nodes", sizeof(AstNode) * init_cap);
 }

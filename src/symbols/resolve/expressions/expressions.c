@@ -21,6 +21,8 @@
 #include "tokens/kinds.h"
 #include "tokens/types.h"
 #include "types/builtins/types.h"
+#include "types/conversions/conversions.h"
+#include "types/conversions/types.h"
 #include "types/entries/entries.h"
 #include "types/entries/kinds.h"
 #include "types/table/table.h"
@@ -467,6 +469,15 @@ static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type
         lhs_type = resolve_expression(r, lhs_node, rhs_type);
     }
 
+    TypeConversion lhs_conversion = types_implicit_conversion(r->type_table, &r->builtin_types, lhs_type, rhs_type);
+    TypeConversion rhs_conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
+
+    lhs_node->resolved_type_conversion = lhs_conversion;
+    lhs_node->resolved_converted_type_id = rhs_type;
+
+    rhs_node->resolved_type_conversion = rhs_conversion;
+    rhs_node->resolved_converted_type_id = lhs_type;
+
     switch (op_kind) {
     case BINARY_OP_ASSIGN:
         return resolve_binary_op_assign(r, lhs_node, rhs_node, op);
@@ -655,6 +666,18 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
                 resolver_mismatched_types(r, argument_node, parameter_type_id, argument_type_id);
 
                 failed = true;
+            }
+
+            if (!failed) {
+                TypeConversion conversion = types_implicit_conversion(
+                    r->type_table,
+                    &r->builtin_types,
+                    argument_type_id,
+                    parameter_type_id
+                );
+
+                argument_node->resolved_converted_type_id = parameter_type_id;
+                argument_node->resolved_type_conversion = conversion;
             }
         } else {
             if (resolve_expression(r, argument_node, TYPE_ID_NONE) == TYPE_ID_NONE) {
@@ -1070,6 +1093,11 @@ static TypeId resolve_binary_op_assign(Resolver *r, AstNode *lhs, AstNode *rhs, 
             return TYPE_ID_NONE;
         }
     }
+
+    TypeConversion conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
+
+    rhs->resolved_type_conversion = conversion;
+    rhs->resolved_converted_type_id = lhs_type;
 
     return lhs_type;
 }
@@ -1501,6 +1529,13 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
                 node->kind                  = AST_LITERAL;
                 node->as.literal.kind       = LITERAL_INTEGER;
                 node->as.literal.as.integer = length;
+
+            // } else if (member_symbol->as.builtin_symbol.kind == BUILTIN_SLICE_LENGTH) {
+            //     u64 length = type->as.array_type.size;
+            //
+            //     node->kind                  = AST_LITERAL;
+            //     node->as.literal.kind       = LITERAL_INTEGER;
+            //     node->as.literal.as.integer = length;
             }
         }
 

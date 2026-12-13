@@ -10,6 +10,7 @@
 #include "symbols/resolve/expressions/types.h"
 #include "symbols/symbol/kinds.h"
 #include "tokens/kinds.h"
+#include "types/conversions/types.h"
 #include "types/entries/entries.h"
 #include "types/entries/kinds.h"
 #include "utils/macros.h"
@@ -22,42 +23,45 @@
 #include <stdio.h>
 
 // =========== LValues (actual address) =============
-static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node);
 
 // =========== Identifiers =============
-static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_identifier(CodegenCtx *ctx, AstNode *node);
 
 // =========== Function Calls =============
-static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_function_call(CodegenCtx *ctx, AstNode *node);
 
 // =========== Intrinsic Calls =============
-static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, AstNode *node);
 
 // =========== Indexing =============
-static LLVMValueRef codegen_index(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_index(CodegenCtx *ctx, AstNode *node);
 
 // =========== Literals =============
-static LLVMValueRef codegen_literal(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_literal(CodegenCtx *ctx, AstNode *node);
 static LLVMValueRef codegen_string_literal(CodegenCtx *ctx, const StringId id);
 
 // =========== Member Access =============
-static LLVMValueRef codegen_member_access(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_member_access(CodegenCtx *ctx, AstNode *node);
 
 // =========== Struct Literal =============
-static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node);
 
 // =========== Unary Op =============
-static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, const AstNode *node);
+static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, AstNode *node);
 
 // =========== Binary Op =============
-static LLVMValueRef codegen_binary_op(CodegenCtx *ctx, const AstNode *node);
-static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
-static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op(CodegenCtx *ctx, AstNode *node);
+static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
+
+// =========== Helper ================
+static LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value);
 
 /* 
  *
@@ -69,7 +73,7 @@ static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, const AstNode *lh
  * 
  */
 
-LLVMValueRef codegen_expression(CodegenCtx *ctx, const AstNode *node) {
+LLVMValueRef codegen_expression(CodegenCtx *ctx, AstNode *node) {
     switch (node->kind) {
     case AST_LITERAL:
         return codegen_literal(ctx, node);
@@ -110,7 +114,7 @@ LLVMValueRef codegen_expression(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node) {
     switch (node->kind) {
     case AST_IDENTIFIER: {
         return ctx->symbol_map[node->resolved_symbol_id];
@@ -119,15 +123,15 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node) {
     case AST_UNARY_OP: {
         assert(node->as.unary_op.op == TOK_STAR);
 
-        const AstNodeId operand_id  = node->as.unary_op.operand;
-        const AstNode *operand_node = &ctx->file->ast.nodes[operand_id];
+        AstNodeId operand_id  = node->as.unary_op.operand;
+        AstNode *operand_node = &ctx->file->ast.nodes[operand_id];
 
         return codegen_expression(ctx, operand_node);
     }
 
     case AST_MEMBER_ACCESS: {
         const TypeTable *types = &ctx->ws->type_table;
-        const AstNode *object  = &ctx->file->ast.nodes[node->as.member_access.object];
+        AstNode *object  = &ctx->file->ast.nodes[node->as.member_access.object];
 
         TypeId type_id = object->resolved_type_id;
 
@@ -157,8 +161,8 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node) {
     }
 
     case AST_INDEX: {
-        const AstNode *object_node = &ctx->file->ast.nodes[node->as.index.identifier];
-        const AstNode *index_node  = &ctx->file->ast.nodes[node->as.index.index_expr];
+        AstNode *object_node = &ctx->file->ast.nodes[node->as.index.identifier];
+        AstNode *index_node  = &ctx->file->ast.nodes[node->as.index.index_expr];
 
         LLVMValueRef address = codegen_lvalue(ctx, object_node);
 
@@ -201,7 +205,7 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_identifier(CodegenCtx *ctx, AstNode *node) {
     const SymbolId symbol_id = node->resolved_symbol_id;
     assert(symbol_id != GLOBAL_SYMBOL_ID_NONE);
 
@@ -297,14 +301,14 @@ static LLVMValueRef codegen_identifier(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_function_call(CodegenCtx *ctx, AstNode *node) {
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[node->resolved_symbol_id];
 
     if (symbol->flags & AST_FLAG_INTRINSIC) {
         return codegen_intrinsic_call(ctx, node);
     }
 
-    const AstNode *identifier = &ctx->file->ast.nodes[node->as.func_call.identifier];
+    AstNode *identifier = &ctx->file->ast.nodes[node->as.func_call.identifier];
 
     LLVMValueRef function = codegen_expression(ctx, identifier);
     assert(function != null);
@@ -325,11 +329,19 @@ static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node) 
     u32 argument_index = 0;
 
     for (u32 i = 0; i < argument_count; i += 1) {
-        const AstNodeId argument_id  = node->as.func_call.arguments.ids[i];
-        const AstNode *argument_node = &ctx->file->ast.nodes[argument_id];
+        AstNodeId argument_id  = node->as.func_call.arguments.ids[i];
+        AstNode *argument_node = &ctx->file->ast.nodes[argument_id];
 
         LLVMValueRef argument = codegen_expression(ctx, argument_node);
         assert(argument != null);
+
+        argument = codegen_implicit_cast(
+            ctx,
+            argument_node,
+            argument_node->resolved_type_id,
+            argument_node->resolved_converted_type_id,
+            argument
+        );
 
         if (type_is_string(ctx, argument_node->resolved_type_id)) {
             if (i < symbol->as.function_symbol.parameter_count) {
@@ -369,8 +381,8 @@ static LLVMValueRef codegen_function_call(CodegenCtx *ctx, const AstNode *node) 
  * 
  */
 
-static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node) {
-    const AstNode *identifier = &ctx->file->ast.nodes[node->as.func_call.identifier];
+static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, AstNode *node) {
+    AstNode *identifier = &ctx->file->ast.nodes[node->as.func_call.identifier];
 
     IntrinsicKind kind = INTRINSIC_ID_NONE;
 
@@ -381,8 +393,8 @@ static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node)
     }
 
     case AST_MEMBER_ACCESS: {
-        const AstNodeId member_id  = identifier->as.member_access.member;
-        const AstNode *member_node = &ctx->file->ast.nodes[member_id];
+        AstNodeId member_id  = identifier->as.member_access.member;
+        AstNode *member_node = &ctx->file->ast.nodes[member_id];
 
         assert(member_node->kind == AST_IDENTIFIER);
 
@@ -408,8 +420,8 @@ static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node)
                                   : lily_alloc(argument_count * sizeof(LLVMValueRef));
 
     for (u32 i = 0; i < argument_count; i += 1) {
-        const AstNodeId argument_id  = node->as.func_call.arguments.ids[i];
-        const AstNode *argument_node = &ctx->file->ast.nodes[argument_id];
+        AstNodeId argument_id  = node->as.func_call.arguments.ids[i];
+        AstNode *argument_node = &ctx->file->ast.nodes[argument_id];
 
         LLVMValueRef argument = codegen_expression(ctx, argument_node);
         assert(argument != null);
@@ -476,7 +488,7 @@ static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, const AstNode *node)
  * 
  */
 
-static LLVMValueRef codegen_index(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_index(CodegenCtx *ctx, AstNode *node) {
     LLVMValueRef address = codegen_lvalue(ctx, node);
 
     if (!address) {
@@ -502,7 +514,7 @@ static LLVMValueRef codegen_index(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static LLVMValueRef codegen_literal(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_literal(CodegenCtx *ctx, AstNode *node) {
     switch (node->as.literal.kind) {
     case LITERAL_STRING:
         return codegen_string_literal(ctx, node->as.literal.as.string);
@@ -628,7 +640,7 @@ static LLVMValueRef codegen_string_literal(CodegenCtx *ctx, const StringId id) {
  * 
  */
 
-static LLVMValueRef codegen_member_access(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_member_access(CodegenCtx *ctx, AstNode *node) {
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[node->resolved_symbol_id];
 
     if (symbol->kind == SYMBOL_VARIANT) {
@@ -656,7 +668,7 @@ static LLVMValueRef codegen_member_access(CodegenCtx *ctx, const AstNode *node) 
  * 
  */
 
-static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node) {
     const TypeId type_id = node->resolved_type_id;
 
     const TypeKind type_kind = ctx->ws->type_table.entries[type_id].kind;
@@ -683,19 +695,19 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         bool all_fields_are_constant = true;
 
         for (u32 i = 0; i < count; i += 1) {
-            const AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[i];
-            const AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
+            AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[i];
+            AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
 
             assert(field_init_node->kind == AST_BINARY_OP);
 
-            const AstNodeId field_id  = field_init_node->as.binary_op.lhs;
-            const AstNode *field_node = &ctx->file->ast.nodes[field_id];
+            AstNodeId field_id  = field_init_node->as.binary_op.lhs;
+            AstNode *field_node = &ctx->file->ast.nodes[field_id];
 
             const Symbol *field_symbol = &ctx->ws->global_symbol_table.symbols[field_node->resolved_symbol_id];
             const u32 field_index      = field_symbol->as.field_symbol.index;
 
-            const AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
-            const AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
+            AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
+            AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
 
             LLVMValueRef expression_value = codegen_expression(ctx, expression_node);
 
@@ -787,13 +799,13 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
         u32 union_type_alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, union_type);
         bool union_is_large      = type_is_large(ctx, union_type);
 
-        const AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[0];
-        const AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
+        AstNodeId field_init_id  = node->as.struct_literal.field_inits.ids[0];
+        AstNode *field_init_node = &ctx->file->ast.nodes[field_init_id];
 
         assert(field_init_node->kind == AST_BINARY_OP);
 
-        const AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
-        const AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
+        AstNodeId expression_id  = field_init_node->as.binary_op.rhs;
+        AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
 
         LLVMTypeRef expression_type = type_to_llvm_type(expression_node->resolved_type_id);
         bool expression_is_large    = type_is_large(ctx, expression_type);
@@ -870,11 +882,11 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, const AstNode *node)
  * 
  */
 
-static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, AstNode *node) {
     TokenKind op = node->as.unary_op.op;
 
-    const AstNodeId operand_id  = node->as.unary_op.operand;
-    const AstNode *operand_node = &ctx->file->ast.nodes[operand_id];
+    AstNodeId operand_id  = node->as.unary_op.operand;
+    AstNode *operand_node = &ctx->file->ast.nodes[operand_id];
 
     switch (op) {
     case TOK_AMP: {
@@ -953,11 +965,11 @@ static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static LLVMValueRef codegen_binary_op(CodegenCtx *ctx, const AstNode *node) {
+static LLVMValueRef codegen_binary_op(CodegenCtx *ctx, AstNode *node) {
     TokenKind op = node->as.binary_op.op;
 
-    const AstNode *lhs = &ctx->file->ast.nodes[node->as.binary_op.lhs];
-    const AstNode *rhs = &ctx->file->ast.nodes[node->as.binary_op.rhs];
+    AstNode *lhs = &ctx->file->ast.nodes[node->as.binary_op.lhs];
+    AstNode *rhs = &ctx->file->ast.nodes[node->as.binary_op.rhs];
 
     switch (binary_op_kind_lut[op]) {
     case BINARY_OP_ASSIGN:
@@ -986,7 +998,7 @@ static LLVMValueRef codegen_binary_op(CodegenCtx *ctx, const AstNode *node) {
     }
 }
 
-static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     switch (op) {
     case TOK_EQ: {
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
@@ -1013,7 +1025,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_PLUS,
@@ -1033,7 +1045,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_MINUS,
@@ -1053,7 +1065,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_STAR,
@@ -1073,7 +1085,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_SLASH,
@@ -1093,7 +1105,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_PERCENT,
@@ -1113,7 +1125,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_AMP,
@@ -1133,7 +1145,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_PIPE,
@@ -1153,7 +1165,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_CARET,
@@ -1173,7 +1185,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_SHL,
@@ -1193,7 +1205,7 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
         LLVMValueRef address = codegen_lvalue(ctx, lhs);
         assert(address != null);
 
-        const AstNode node = {
+        AstNode node = {
             .kind = AST_BINARY_OP,
 
             .as.binary_op.op  = TOK_SHR,
@@ -1214,11 +1226,14 @@ static LLVMValueRef codegen_binary_op_assign(CodegenCtx *ctx, const AstNode *lhs
     }
 }
 
-static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     LLVMTypeRef i8_type = LLVMInt8TypeInContext(ctx->llvm_ctx);
 
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
+
+    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
 
     bool lhs_is_pointer = type_is_kind(&ctx->ws->type_table, lhs->resolved_type_id, TYPE_POINTER);
     bool rhs_is_pointer = type_is_kind(&ctx->ws->type_table, rhs->resolved_type_id, TYPE_POINTER);
@@ -1261,9 +1276,12 @@ static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, const AstNode *l
     }
 }
 
-static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
+
+    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
 
     bool lhs_is_float = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
     bool rhs_is_float = type_is_float(ctx->ws->builtin_types, rhs->resolved_type_id);
@@ -1309,7 +1327,7 @@ static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, const AstN
     }
 }
 
-static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
@@ -1331,7 +1349,7 @@ static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, const AstNode *lh
     }
 }
 
-static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
@@ -1355,9 +1373,12 @@ static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, const AstNode *lhs,
     }
 }
 
-static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
+
+    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
 
     // Resolver forces LHS and RHS to be of the same family of types. Meaning it has to be 2 floats, 2 uints, 2 ints
     bool lhs_is_float  = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
@@ -1433,7 +1454,7 @@ static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, const AstNode 
     }
 }
 
-static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, const AstNode *lhs, const AstNode *rhs, TokenKind op) {
+static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op) {
     assert(op == TOK_AMP_AMP || op == TOK_PIPE_PIPE);
 
     bool is_and_op = op == TOK_AMP_AMP;
@@ -1493,4 +1514,51 @@ static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, const AstNode *lh
     LLVMAddIncoming(phi, incoming_values, incoming_blocks, 2);
 
     return phi;
+}
+
+/* 
+ *
+ * ===========================================
+ *
+ *                 Helpers
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value) {
+    LLVMTypeRef type = type_to_llvm_type(to);
+
+    switch (node->resolved_type_conversion) {
+    case TYPE_CONVERSION_INTEGER_WIDEN:
+        return LLVMBuildZExt(ctx->llvm_builder, value, type, "");
+
+    case TYPE_CONVERSION_FLOAT_WIDEN:
+        return LLVMBuildFPExt(ctx->llvm_builder, value, type, "");
+
+    case TYPE_CONVERSION_ARRAY_TO_SLICE: {
+        value = codegen_lvalue(ctx, node);
+
+        LLVMTypeRef i64_type = LLVMInt64TypeInContext(ctx->llvm_ctx);
+
+        LLVMTypeRef array_type = type_to_llvm_type(from); 
+
+        // grab pointer
+        LLVMValueRef zero = LLVMConstInt(i64_type, 0, 0);
+        LLVMValueRef indices[] = { zero, zero };
+
+        LLVMValueRef ptr = LLVMBuildGEP2(ctx->llvm_builder, array_type, value, indices, 2, "");
+        LLVMValueRef len = LLVMConstInt(i64_type, ctx->ws->type_table.entries[from].as.array_type.size, 0);
+
+        LLVMValueRef slice = LLVMGetPoison(type_to_llvm_type(to));
+
+        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, ptr, 0, "slice.pointer");
+        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, len, 1, "slice.length");
+
+        return slice;
+    }
+
+    default:
+        return value;
+    }
 }

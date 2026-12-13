@@ -3,6 +3,6 @@
 
 #include "codegen/types.h"
 
-LLVMValueRef codegen_expression(CodegenCtx *ctx, const AstNode *node);
+LLVMValueRef codegen_expression(CodegenCtx *ctx, AstNode *node);
 
 #endif // !LILY_CODEGEN_EXPRESSIONS_H

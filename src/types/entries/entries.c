@@ -4,7 +4,6 @@
 #include "symbols/symbol/symbol.h"
 #include "types/builtins/types.h"
 #include "types/entries/kinds.h"
-#include "utils/macros.h"
 #include "utils/types.h"
 #include "workspace/types.h"
 #include <assert.h>
@@ -14,6 +13,10 @@
 
 bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value) {
     if (!type_is_int(builtins, id)) {
+        return false;
+    }
+
+    if (type_is_unsigned_int(builtins, id) && value < 0) {
         return false;
     }
 
@@ -139,6 +142,13 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
         return false;
     }
 
+    if (type_is_kind(table, lhs, TYPE_SLICE) && type_is_kind(table, rhs, TYPE_ARRAY)) {
+        TypeId slice_element = table->entries[lhs].as.slice_type.element_id;
+        TypeId array_element = table->entries[rhs].as.array_type.element_id;
+
+        return slice_element == array_element;
+    }
+
     u32 lhs_size = table->entries[lhs].size;
     u32 rhs_size = table->entries[rhs].size;
 
@@ -182,6 +192,10 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
 }
 
 bool type_can_cast_to(TypeTable *table, BuiltinTypeIds *builtins, TypeId from, TypeId to) {
+    if (from == TYPE_ID_NONE || to == TYPE_ID_NONE) {
+        return false;
+    }
+
     /*
      *
      * This call will check if `from == to` and for any TYPE_ID_NONE
@@ -239,7 +253,20 @@ bool type_can_cast_to(TypeTable *table, BuiltinTypeIds *builtins, TypeId from, T
 }
 
 bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs, TypeId rhs) {
+    constexpr bool lut[] = {
+        [TYPE_BASE] = true,
+        [TYPE_ENUM] = true,
+        [TYPE_POINTER] = true,
+    };
+
     if (lhs == TYPE_ID_NONE || rhs == TYPE_ID_NONE) {
+        return false;
+    }
+
+    Type *lhs_type = &table->entries[lhs];
+    Type *rhs_type = &table->entries[rhs];
+
+    if (!lut[lhs_type->kind] || !lut[rhs_type->kind]) {
         return false;
     }
 
@@ -247,8 +274,8 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
         return true;
     }
 
-    u32 lhs_size = table->entries[lhs].size;
-    u32 rhs_size = table->entries[rhs].size;
+    u32 lhs_size = lhs_type->size;
+    u32 rhs_size = rhs_type->size;
 
     /*
      *
@@ -290,9 +317,20 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
 }
 
 bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs, TypeId rhs) {
-    UNUSED(table);
+    constexpr bool lut[] = {
+        [TYPE_BASE] = true,
+        [TYPE_ENUM] = true,
+        [TYPE_POINTER] = true,
+    };
 
     if (lhs == TYPE_ID_NONE || rhs == TYPE_ID_NONE) {
+        return false;
+    }
+
+    Type *lhs_type = &table->entries[lhs];
+    Type *rhs_type = &table->entries[rhs];
+
+    if (!lut[lhs_type->kind] || !lut[rhs_type->kind]) {
         return false;
     }
 
@@ -319,6 +357,9 @@ ScopeId type_get_scope_id(Workspace *ws, const Type *type) {
     switch (type->kind) {
     case TYPE_ARRAY:
         return ws->builtin_scopes.array_members;
+
+    case TYPE_SLICE:
+        return ws->builtin_scopes.slice_members;
 
     default: {
         SymbolId id = type->symbol_id;

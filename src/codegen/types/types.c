@@ -126,6 +126,17 @@ static LLVMTypeRef union_type_to_llvm_type(TypeId id) {
     return llvm_type;
 }
 
+static LLVMTypeRef slice_type_to_llvm_type(void) {
+    CodegenCtx *ctx = thread_context.codegen_ctx;
+
+    LLVMTypeRef ptr_type = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
+    LLVMTypeRef len_type = LLVMInt64TypeInContext(ctx->llvm_ctx);
+
+    LLVMTypeRef fields[] = { ptr_type, len_type }; 
+
+    return LLVMStructTypeInContext(ctx->llvm_ctx, fields, 2, 0);
+}
+
 LLVMTypeRef type_to_llvm_type(TypeId id) {
     CodegenCtx *ctx = thread_context.codegen_ctx;
 
@@ -152,6 +163,9 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
     case TYPE_UNION:
         return ctx->type_map[id] = union_type_to_llvm_type(id);
 
+    case TYPE_SLICE:
+        return ctx->type_map[id] = slice_type_to_llvm_type();
+
     default:
         UNREACHABLE("Invalid type");
     }
@@ -159,6 +173,10 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
 
 inline bool type_is_string(CodegenCtx *ctx, TypeId id) {
     return id == ctx->ws->builtin_types.type_string;
+}
+
+inline bool type_is_slice(CodegenCtx *ctx, TypeId id) {
+    return ctx->ws->type_table.entries[id].kind == TYPE_SLICE;
 }
 
 bool type_is_large(CodegenCtx *ctx, LLVMTypeRef type) {
