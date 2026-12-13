@@ -15,19 +15,19 @@
 #include <llvm-c/Types.h>
 
 // ====== Returns ======
-static bool codegen_return_statement(CodegenCtx *ctx, const AstNode *node);
+static bool codegen_return_statement(CodegenCtx *ctx, AstNode *node);
 
 // ====== Variable Declaration =======
-static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node);
+static bool codegen_variable_declaration(CodegenCtx *ctx, AstNode *node);
 
 // ====== If Statements =======
-static BlockResult codegen_if_statement(CodegenCtx *ctx, const AstNode *node);
+static BlockResult codegen_if_statement(CodegenCtx *ctx, AstNode *node);
 
 // ====== While Loop =======
-static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node);
+static bool codegen_while_loop(CodegenCtx *ctx, AstNode *node);
 
 // ====== For Loop =======
-static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node);
+static bool codegen_for_loop(CodegenCtx *ctx, AstNode *node);
 
 /* 
  *
@@ -39,14 +39,14 @@ static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node);
  * 
  */
 
-BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
+BlockResult codegen_block(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_BLOCK);
 
     defer_context_enter(ctx);
 
     for (u32 i = 0; i < node->as.block.statements.count; i += 1) {
-        const AstNodeId statement_id  = node->as.block.statements.ids[i];
-        const AstNode *statement_node = &ctx->file->ast.nodes[statement_id];
+        AstNodeId statement_id  = node->as.block.statements.ids[i];
+        AstNode *statement_node = &ctx->file->ast.nodes[statement_id];
 
         switch (statement_node->kind) {
         case AST_NO_OP: {
@@ -168,7 +168,7 @@ BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static bool codegen_return_statement(CodegenCtx *ctx, const AstNode *node) {
+static bool codegen_return_statement(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_RETURN_STMT);
 
     // ================ Emit deferred statments ===================
@@ -205,7 +205,7 @@ static bool codegen_return_statement(CodegenCtx *ctx, const AstNode *node) {
         return true;
     }
 
-    const AstNode *expression = &ctx->file->ast.nodes[node->as.return_stmt.expr];
+    AstNode *expression = &ctx->file->ast.nodes[node->as.return_stmt.expr];
 
     LLVMValueRef value = codegen_expression(ctx, expression);
 
@@ -224,7 +224,7 @@ static bool codegen_return_statement(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
+static bool codegen_variable_declaration(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
 
     LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
@@ -263,8 +263,8 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
 
     if (node->as.variable_decl.init_expr != AST_NODE_ID_NONE) {
-        const AstNodeId expression_id  = node->as.variable_decl.init_expr;
-        const AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
+        AstNodeId expression_id  = node->as.variable_decl.init_expr;
+        AstNode *expression_node = &ctx->file->ast.nodes[expression_id];
 
         LLVMValueRef value = codegen_expression(ctx, expression_node);
 
@@ -314,12 +314,12 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static BlockResult codegen_if_statement(CodegenCtx *ctx, const AstNode *node) {
+static BlockResult codegen_if_statement(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_IF_STMT);
 
     // ==== initialization ====
-    const AstNodeId else_id  = node->as.if_stmt.else_block;
-    const AstNode *else_node = else_id != AST_NODE_ID_NONE ? &ctx->file->ast.nodes[else_id] : null;
+    AstNodeId else_id  = node->as.if_stmt.else_block;
+    AstNode *else_node = else_id != AST_NODE_ID_NONE ? &ctx->file->ast.nodes[else_id] : null;
 
     u32 branch_count = node->as.if_stmt.branches.count;
 
@@ -327,14 +327,14 @@ static BlockResult codegen_if_statement(CodegenCtx *ctx, const AstNode *node) {
 
     // ==== each branch ====
     for (u32 i = 0; i < branch_count; i += 1) {
-        const AstNodeId branch_id  = node->as.if_stmt.branches.ids[i];
-        const AstNode *branch_node = &ctx->file->ast.nodes[branch_id];
+        AstNodeId branch_id  = node->as.if_stmt.branches.ids[i];
+        AstNode *branch_node = &ctx->file->ast.nodes[branch_id];
 
-        const AstNodeId condition_id  = branch_node->as.branch.condition;
-        const AstNode *condition_node = &ctx->file->ast.nodes[condition_id];
+        AstNodeId condition_id  = branch_node->as.branch.condition;
+        AstNode *condition_node = &ctx->file->ast.nodes[condition_id];
 
-        const AstNodeId body_id  = branch_node->as.branch.body;
-        const AstNode *body_node = &ctx->file->ast.nodes[body_id];
+        AstNodeId body_id  = branch_node->as.branch.body;
+        AstNode *body_node = &ctx->file->ast.nodes[body_id];
 
         // Create branch's body
         LLVMBasicBlockRef body_block = LLVMAppendBasicBlockInContext(ctx->llvm_ctx, ctx->current_function, "if.body");
@@ -427,7 +427,7 @@ static BlockResult codegen_if_statement(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
+static bool codegen_while_loop(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_WHILE_LOOP);
 
     // ==== blocks ====
@@ -445,8 +445,8 @@ static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
     LLVMBuildBr(ctx->llvm_builder, cond_block);
 
     // ==== condition ====
-    const AstNodeId condition_id  = node->as.while_loop.condition;
-    const AstNode *condition_node = &ctx->file->ast.nodes[condition_id];
+    AstNodeId condition_id  = node->as.while_loop.condition;
+    AstNode *condition_node = &ctx->file->ast.nodes[condition_id];
 
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, cond_block);
     ctx->current_block = cond_block;
@@ -460,8 +460,8 @@ static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
     LLVMBuildCondBr(ctx->llvm_builder, condition, body_block, merge_block);
 
     // ==== body ====
-    const AstNodeId body_id  = node->as.while_loop.body;
-    const AstNode *body_node = &ctx->file->ast.nodes[body_id];
+    AstNodeId body_id  = node->as.while_loop.body;
+    AstNode *body_node = &ctx->file->ast.nodes[body_id];
 
     LLVMPositionBuilderAtEnd(ctx->llvm_builder, body_block);
     ctx->current_block = body_block;
@@ -502,7 +502,7 @@ static bool codegen_while_loop(CodegenCtx *ctx, const AstNode *node) {
  * 
  */
 
-static bool codegen_for_loop(CodegenCtx *ctx, const AstNode *node) {
+static bool codegen_for_loop(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_FOR_LOOP);
 
     AstNode *init_node = &ctx->file->ast.nodes[node->as.for_loop.init];

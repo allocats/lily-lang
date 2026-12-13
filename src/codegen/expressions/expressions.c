@@ -37,6 +37,9 @@ static LLVMValueRef codegen_intrinsic_call(CodegenCtx *ctx, AstNode *node);
 // =========== Indexing =============
 static LLVMValueRef codegen_index(CodegenCtx *ctx, AstNode *node);
 
+// =========== Slicing =============
+static LLVMValueRef codegen_slice(CodegenCtx *ctx, AstNode *node);
+
 // =========== Literals =============
 static LLVMValueRef codegen_literal(CodegenCtx *ctx, AstNode *node);
 static LLVMValueRef codegen_string_literal(CodegenCtx *ctx, const StringId id);
@@ -59,9 +62,6 @@ static LLVMValueRef codegen_binary_op_bitwise(CodegenCtx *ctx, AstNode *lhs, Ast
 static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
 static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
 static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, AstNode *lhs, AstNode *rhs, TokenKind op);
-
-// =========== Helper ================
-static LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value);
 
 /* 
  *
@@ -86,6 +86,9 @@ LLVMValueRef codegen_expression(CodegenCtx *ctx, AstNode *node) {
 
     case AST_INDEX:
         return codegen_index(ctx, node);
+
+    case AST_SLICE:
+        return codegen_slice(ctx, node);
 
     case AST_MEMBER_ACCESS:
         return codegen_member_access(ctx, node);
@@ -170,24 +173,32 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node) {
             return null;
         }
 
-        LLVMTypeRef type = type_to_llvm_type(object_node->resolved_type_id);
-
-        if (!type) {
-            return null;
-        }
-
         LLVMValueRef index = codegen_expression(ctx, index_node);
 
         if (!index) {
             return null;
         }
 
-        LLVMValueRef indices[2] = {
-            LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), 0, 0),
-            index
-        };
+        if (type_is_kind(&ctx->ws->type_table, object_node->resolved_type_id, TYPE_ARRAY)) {
+            LLVMTypeRef type = type_to_llvm_type(object_node->resolved_type_id);
 
-        return LLVMBuildInBoundsGEP2(ctx->llvm_builder, type, address, indices, 2, "");
+            if (!type) {
+                return null;
+            }
+
+            LLVMValueRef indices[2] = {
+                LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), 0, 0),
+                index
+            };
+
+            return LLVMBuildInBoundsGEP2(ctx->llvm_builder, type, address, indices, 2, "");
+        } else {
+            LLVMTypeRef element_type = type_to_llvm_type(node->resolved_type_id);
+
+            LLVMValueRef ptr = LLVMBuildExtractValue(ctx->llvm_builder, codegen_expression(ctx, object_node), 0, "");
+
+            return LLVMBuildInBoundsGEP2(ctx->llvm_builder, element_type, ptr, &index, 1, "");
+        }
     }
 
     default:
@@ -503,6 +514,52 @@ static LLVMValueRef codegen_index(CodegenCtx *ctx, AstNode *node) {
 
     return LLVMBuildLoad2(ctx->llvm_builder, type, address, "");
 }
+
+/* 
+ *
+ * ===========================================
+ *
+ *                  Slicing
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMValueRef codegen_slice(CodegenCtx *ctx, AstNode *node) {
+    AstNode *identifier = &ctx->file->ast.nodes[node->as.slice.identifier];
+    AstNode *low_node   = &ctx->file->ast.nodes[node->as.slice.low];
+    AstNode *high_node  = &ctx->file->ast.nodes[node->as.slice.high];
+
+    LLVMValueRef address = codegen_lvalue(ctx, identifier);
+
+    if (!address) {
+        return null;
+    }
+
+    bool is_array = type_is_kind(&ctx->ws->type_table, identifier->resolved_type_id, TYPE_ARRAY);
+
+    if (is_array) {
+        LLVMTypeRef identifer_type = type_to_llvm_type(identifier->resolved_type_id);
+
+        LLVMValueRef low  = codegen_expression(ctx, low_node);
+        LLVMValueRef high = codegen_expression(ctx, high_node);
+
+        LLVMValueRef indices[] = { low, low };
+
+        LLVMValueRef pointer = LLVMBuildGEP2(ctx->llvm_builder, identifer_type, address, indices, 2, "");
+        LLVMValueRef length  = LLVMBuildSub(ctx->llvm_builder, high, low, "");
+
+        LLVMValueRef slice = LLVMGetPoison(type_to_llvm_type(node->resolved_type_id));
+
+        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, pointer, 0, "");
+        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, length, 1, "");
+
+        return slice;
+    } else { // has to be slice otherwise
+        UNREACHABLE("TODO");
+    }
+}
+
 
 /* 
  *
@@ -1526,7 +1583,7 @@ static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, AstNode *lhs, Ast
  * 
  */
 
-static LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value) {
+LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value) {
     LLVMTypeRef type = type_to_llvm_type(to);
 
     switch (node->resolved_type_conversion) {

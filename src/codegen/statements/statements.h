@@ -3,6 +3,6 @@
 
 #include "codegen/types.h"
 
-BlockResult codegen_block(CodegenCtx *ctx, const AstNode *node);
+BlockResult codegen_block(CodegenCtx *ctx, AstNode *node);
 
 #endif // !LILY_CODEGEN_STATEMENTS_H

@@ -45,6 +45,7 @@ static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type
 static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_member_access(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type);
+static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected_type);
 
 // ====================== Binary Operations =========================
@@ -98,6 +99,9 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
 
     case AST_INDEX:
         return resolve_index(r, node, expected_type);
+
+    case AST_SLICE:
+        return resolve_slice(r, node, expected_type);
 
     case AST_STRUCT_LITERAL:
         return resolve_struct_literal(r, node, expected_type);
@@ -814,6 +818,79 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
     }
 
     return element_type_id;
+}
+
+static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type) {
+    AstNode *identifier_node = &r->file->ast.nodes[node->as.slice.identifier];
+
+    TypeId identifier_type = resolve_expression(r, identifier_node, TYPE_ID_NONE);
+
+    if (identifier_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    Type *type = &r->type_table->entries[identifier_type];
+
+    bool type_is_array = type->kind == TYPE_ARRAY;
+    bool type_is_slice = type->kind == TYPE_SLICE;
+
+    if (!type_is_array && !type_is_slice) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            identifier_node->tokens,
+            "invalid slice on type",
+            "only slices and arrays can be sliced"
+        );
+
+        return TYPE_ID_NONE;
+    }
+
+    AstNode *low_node = &r->file->ast.nodes[node->as.slice.low];
+
+    TypeId low_type = resolve_expression(r, low_node, r->builtin_types.type_usize);
+
+    if (low_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (!type_is_unsigned_int(r->builtin_types, low_type)) {
+        resolver_expected_unsigned_int(r, low_node, low_type);
+        return TYPE_ID_NONE;
+    }
+
+    AstNode *high_node = &r->file->ast.nodes[node->as.slice.high];
+
+    TypeId high_type = resolve_expression(r, high_node, r->builtin_types.type_usize);
+
+    if (high_type == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (!type_is_unsigned_int(r->builtin_types, high_type)) {
+        resolver_expected_unsigned_int(r, high_node, high_type);
+        return TYPE_ID_NONE;
+    }
+
+    TypeId element_type_id = TYPE_ID_NONE;
+
+    if (type_is_array) {
+        element_type_id = type->as.array_type.element_id;
+    } else {
+        element_type_id = type->as.slice_type.element_id;
+    }
+
+    TypeId slice = type_table_intern_slice(r->type_table, element_type_id);
+
+    if (expected_type != TYPE_ID_NONE) {
+        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, slice)) {
+            resolver_mismatched_types(r, identifier_node, expected_type, slice);
+            return TYPE_ID_NONE;
+        }
+    }
+
+    return slice;
 }
 
 static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected_type) {

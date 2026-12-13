@@ -105,6 +105,7 @@ typedef struct {
         AstFunctionCall func_call;
         AstMemberAcess member_access;
         AstIndex index;
+        AstSlice slice;
 
         AstStructLiteral struct_literal;
 

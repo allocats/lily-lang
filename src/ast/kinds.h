@@ -65,6 +65,7 @@
     X(AST_BINARY_OP)                     \
     X(AST_FUNCTION_CALL)                 \
     X(AST_INDEX)                         \
+    X(AST_SLICE)                         \
     X(AST_MEMBER_ACCESS)                 \
     X(AST_STRUCT_LITERAL)                \
     X(AST_STRUCT_FIELD_INIT)             \
@@ -82,7 +83,7 @@ typedef enum : u8 {
     AST(GENERATE_ENUM)
 } AstKind;
 
-static_assert(sizeof(AstKind) == sizeof(u8) == 1);
+static_assert(sizeof(AstKind) == sizeof(u8));
 
 static const char *AST_KIND_STRINGS[] = {
     AST(GENERATE_STRING)
@@ -344,6 +345,12 @@ typedef struct {
     AstNodeId identifier;
     AstNodeId index_expr;
 } AstIndex;
+
+typedef struct {
+    AstNodeId identifier;
+    AstNodeId low;
+    AstNodeId high;
+} AstSlice;
 
 typedef struct {
     AstNodeId object;

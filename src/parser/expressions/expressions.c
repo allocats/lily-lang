@@ -804,6 +804,29 @@ static AstNodeId parse_index(Parser *p, AstNodeId left) {
     node                      = parser_get_node(p, id);
     node->as.index.index_expr = index_expr_id;
 
+    if (parser_check(p, TOK_COLON)) {
+        parser_advance(p); // advance past ':'
+
+        node->kind = AST_SLICE;
+        node->as.slice.identifier = left;
+        node->as.slice.low        = index_expr_id;
+        node->as.slice.high       = AST_NODE_ID_NONE;
+
+        if (parser_check(p, TOK_R_BRACKET)) {
+            node->tokens.end = p->cursor;
+
+            parser_advance(p);
+
+            return id;
+        }
+
+        AstNodeId high_expr_id = parse_expression(p);
+
+        node = parser_get_node(p, id);
+        
+        node->as.slice.high = high_expr_id;
+    }
+
     if (!parser_check(p, TOK_R_BRACKET)) {
         Token previous = parser_peek_behind_by(p, 1);
 
