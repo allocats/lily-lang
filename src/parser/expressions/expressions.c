@@ -46,6 +46,7 @@ static AstNodeId parse_call(Parser *p, AstNodeId left);
 static AstNodeId parse_index(Parser *p, AstNodeId left);
 static AstNodeId parse_member_access(Parser *p, AstNodeId left);
 static AstNodeId parse_struct_literal(Parser *p, AstNodeId left);
+static AstNodeId parse_array_literal(Parser *p, AstNodeId left);
 static void parse_call_args(Parser *p, AstNodeId id);
 
 /*
@@ -544,6 +545,8 @@ static AstNodeId parse_postfix(Parser *p) {
             lhs = parse_index(p, lhs);
         } else if (operator_tok.kind == TOK_DOT && parser_check_ahead_by(p, TOK_L_BRACE, 1)) {
             lhs = parse_struct_literal(p, lhs);
+        } else if (operator_tok.kind == TOK_DOT && parser_check_ahead_by(p, TOK_L_BRACKET, 1)) {
+            lhs = parse_array_literal(p, lhs);
         } else if (operator_tok.kind == TOK_DOT) {
             lhs = parse_member_access(p, lhs);
         } else {
@@ -996,6 +999,61 @@ static AstNodeId parse_struct_literal(Parser *p, AstNodeId left) {
     node->tokens.end = p->cursor;
 
     parser_advance(p); // advance past `}`
+
+    return id;
+}
+
+static AstNodeId parse_array_literal(Parser *p, AstNodeId left) {
+    AstNodeId id  = parser_create_node(p);
+    AstNode *node = parser_get_node(p, id);
+
+    node->kind = AST_ARRAY_LITERAL;
+
+    node->as.array_literal.type_expr = left;
+
+    parser_init_id_list(p, &node->as.array_literal.values, 8);
+
+    parser_advance(p); // advance past `.`
+    parser_advance(p); // advance past `[`
+
+    while (!parser_check(p, TOK_R_BRACKET)) {
+        AstNodeId value_id  = parse_expression(p);
+        AstNode *value_node = parser_get_node(p, value_id);
+
+        if (value_node->kind == AST_ERROR) {
+            return parser_error(p, id, RECOVERY_EXPRESSION);
+        }
+
+        node = parser_get_node(p, id);
+
+        parser_append_id_list(p, &node->as.array_literal.values, value_id);
+
+        if (parser_check(p, TOK_COMMA)) {
+            parser_advance(p);
+            continue;
+        }
+
+        if (!parser_check(p, TOK_R_BRACKET)) {
+            Token previous = parser_peek_behind_by(p, 1);
+
+            diagnostic_add_token(
+                thread_context.diagnostic_engine,
+                p->file,
+                DIAG_ERROR,
+                &previous,
+                DIAG_LOC_END_OF_TOK,
+                "expected ',' or ']'",
+                "add a ',' or ']' here"
+            );
+
+            return parser_error(p, id, RECOVERY_EXPRESSION);
+        }
+    }
+
+    node             = parser_get_node(p, id);
+    node->tokens.end = p->cursor;
+
+    parser_advance(p); // advance past `]`
 
     return id;
 }

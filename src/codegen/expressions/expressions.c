@@ -22,6 +22,7 @@
 #include <llvm-c/Target.h>
 #include <llvm-c/Types.h>
 #include <stdio.h>
+#include <sys/syscall.h>
 
 // =========== LValues (actual address) =============
 static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node);
@@ -50,6 +51,9 @@ static LLVMValueRef codegen_member_access(CodegenCtx *ctx, AstNode *node);
 
 // =========== Struct Literal =============
 static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node);
+
+// =========== Array Literal =============
+static LLVMValueRef codegen_array_literal(CodegenCtx *ctx, AstNode *node);
 
 // =========== Unary Op =============
 static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, AstNode *node);
@@ -96,6 +100,9 @@ LLVMValueRef codegen_expression(CodegenCtx *ctx, AstNode *node) {
 
     case AST_STRUCT_LITERAL:
         return codegen_struct_literal(ctx, node);
+
+    case AST_ARRAY_LITERAL:
+        return codegen_array_literal(ctx, node);
 
     case AST_UNARY_OP:
         return codegen_unary_op(ctx, node);
@@ -945,6 +952,70 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node) {
     default:
         UNREACHABLE("Invalid type in struct literal");
     }
+}
+
+
+/* 
+ *
+ * ===========================================
+ *
+ *              Array Literal
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMValueRef codegen_array_literal(CodegenCtx *ctx, AstNode *node) {
+    Type *type = &ctx->ws->type_table.entries[node->resolved_type_id];
+    assert(type->kind == TYPE_ARRAY);
+
+    LLVMTypeRef array_type = type_to_llvm_type(node->resolved_type_id);
+
+    u32 count = node->as.array_literal.values.count;
+
+    if (count == 0) {
+        return LLVMConstNull(array_type);
+    }
+
+    bool is_constant = true;
+
+    LLVMValueRef *values = lily_calloc(count, sizeof(LLVMValueRef));
+
+    for (u32 i = 0; i < count; i += 1) {
+        AstNodeId value_id  = node->as.array_literal.values.ids[i];
+        AstNode *value_node = &ctx->file->ast.nodes[value_id];
+
+        LLVMValueRef value = codegen_expression(ctx, value_node);
+
+        if (value == null) {
+            lily_free(values);
+            return null;
+        }
+
+        values[i] = value;
+
+        if (!LLVMIsConstant(value)) {
+            is_constant = false;
+        }
+    }
+
+    LLVMValueRef result = null;
+
+    if (is_constant) {
+        LLVMTypeRef element_type = type_to_llvm_type(type->as.array_type.element_id);
+
+        result = LLVMConstArray2(element_type, values, count);
+    } else {
+        result = LLVMGetPoison(array_type);
+
+        for (u32 i = 0; i < count; i += 1) {
+            result = LLVMBuildInsertValue(ctx->llvm_builder, result, values[i], i, "");
+        }
+    }
+
+    lily_free(values);
+
+    return result;
 }
 
 /* 

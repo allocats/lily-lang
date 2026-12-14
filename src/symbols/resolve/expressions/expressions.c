@@ -8,6 +8,7 @@
 #include "interpreter/interpreter.h"
 #include "interpreter/value/types.h"
 #include "interpreter/value/value.h"
+#include "parser/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/types.h"
@@ -47,6 +48,7 @@ static TypeId resolve_member_access(Resolver *r, AstNode *node, TypeId expected_
 static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected_type);
+static TypeId resolve_array_literal(Resolver *r, AstNode *node, TypeId expected_type);
 
 // ====================== Binary Operations =========================
 static TypeId resolve_binary_op_assign(Resolver *r, AstNode *lhs, AstNode *rhs, TokenKind op);
@@ -105,6 +107,9 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
 
     case AST_STRUCT_LITERAL:
         return resolve_struct_literal(r, node, expected_type);
+
+    case AST_ARRAY_LITERAL:
+        return resolve_array_literal(r, node, expected_type);
 
     case AST_TYPE_ARRAY:
     case AST_TYPE_BASE:
@@ -1077,6 +1082,47 @@ static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected
     }
 
     return struct_type_id;
+}
+
+static TypeId resolve_array_literal(Resolver *r, AstNode *node, TypeId expected_type) {
+    AstNode *type_expr_node = &r->file->ast.nodes[node->as.array_literal.type_expr];
+
+    TypeId element_type_id = resolve_expression(r, type_expr_node, TYPE_ID_NONE);
+
+    if (element_type_id == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    u32 count = node->as.array_literal.values.count;
+
+    for (u32 i = 0; i < count; i += 1) {
+        AstNodeId value_id  = node->as.array_literal.values.ids[i];
+        AstNode *value_node = &r->file->ast.nodes[value_id];
+
+        TypeId type_id = resolve_expression(r, value_node, element_type_id);
+
+        if (type_id == TYPE_ID_NONE) {
+            return TYPE_ID_NONE;
+        }
+
+        if (!types_are_assignable(r->type_table, &r->builtin_types, element_type_id, type_id)) {
+            resolver_mismatched_types(r, value_node, element_type_id, type_id);
+            return TYPE_ID_NONE;
+        }
+    }
+
+    TypeId array_type_id = type_table_intern_array(r->type_table, element_type_id, count);
+
+    if (expected_type != TYPE_ID_NONE) {
+        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, array_type_id)) {
+            resolver_mismatched_types(r, node, expected_type, array_type_id);
+            return TYPE_ID_NONE;
+        }
+    }
+
+    node->resolved_type_id = array_type_id;
+
+    return array_type_id;
 }
 
 /*

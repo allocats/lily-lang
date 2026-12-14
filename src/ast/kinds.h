@@ -69,6 +69,7 @@
     X(AST_MEMBER_ACCESS)                 \
     X(AST_STRUCT_LITERAL)                \
     X(AST_STRUCT_FIELD_INIT)             \
+    X(AST_ARRAY_LITERAL)                 \
                                          \
     X(AST_TYPE_BASE)                     \
     X(AST_TYPE_SLICE)                    \
@@ -370,6 +371,12 @@ typedef struct {
 
     AstNodeIdList field_inits;
 } AstStructLiteral;
+
+typedef struct {
+    AstNodeId type_expr;
+
+    AstNodeIdList values;
+} AstArrayLiteral;
 
 /*
  *

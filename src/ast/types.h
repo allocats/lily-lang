@@ -106,6 +106,7 @@ typedef struct {
         AstIndex index;
         AstSlice slice;
 
+        AstArrayLiteral array_literal;
         AstStructLiteral struct_literal;
 
         /*
