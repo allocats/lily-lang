@@ -9,7 +9,7 @@
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
 
-LLVMValueRef codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
+LLVMValueRef codegen_global_variable(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
 
     str8 name = ctx->ws->global_string_interner.entries[node->as.variable_decl.name].str;
@@ -22,8 +22,8 @@ LLVMValueRef codegen_global_variable(CodegenCtx *ctx, const AstNode *node) {
     LLVMValueRef value = LLVMConstNull(type);
 
     if (node->as.variable_decl.init_expr != AST_NODE_ID_NONE) {
-        const AstNodeId value_id  = node->as.variable_decl.init_expr;
-        const AstNode *value_node = &ctx->file->ast.nodes[value_id];
+        AstNodeId value_id  = node->as.variable_decl.init_expr;
+        AstNode *value_node = &ctx->file->ast.nodes[value_id];
 
         value = codegen_expression(ctx, value_node);
 

@@ -142,12 +142,12 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
         return false;
     }
 
-    if (type_is_kind(table, lhs, TYPE_SLICE) && type_is_kind(table, rhs, TYPE_ARRAY)) {
-        TypeId slice_element = table->entries[lhs].as.slice_type.element_id;
-        TypeId array_element = table->entries[rhs].as.array_type.element_id;
-
-        return slice_element == array_element;
-    }
+    // if (type_is_kind(table, lhs, TYPE_SLICE) && type_is_kind(table, rhs, TYPE_ARRAY)) {
+    //     TypeId slice_element = table->entries[lhs].as.slice_type.element_id;
+    //     TypeId array_element = table->entries[rhs].as.array_type.element_id;
+    //
+    //     return slice_element == array_element;
+    // }
 
     u32 lhs_size = table->entries[lhs].size;
     u32 rhs_size = table->entries[rhs].size;

@@ -95,7 +95,7 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
 
         TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
 
-        if (type_is_string(ctx, parameter_type_id)) {
+        if (type_is_slice(ctx, parameter_type_id)) {
             parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
             parameter_types[paramter_index++] = type_to_llvm_type(ctx->ws->builtin_types.type_usize);
         } else {
@@ -140,7 +140,7 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
     return function;
 }
 
-LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
+LLVMValueRef codegen_function(CodegenCtx *ctx, AstNode *node) {
     SymbolId symbol_id = node->resolved_symbol_id;
     assert(symbol_id != GLOBAL_SYMBOL_ID_NONE);
 
@@ -214,7 +214,7 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
 
         LLVMValueRef parameter_address = ctx->symbol_map[parameter_id];
 
-        if (type_is_string(ctx, parameter_type_id)) {
+        if (type_is_slice(ctx, parameter_type_id)) {
             LLVMTypeRef struct_type = type_to_llvm_type(parameter_type_id);
 
             LLVMValueRef ptr_field = LLVMBuildStructGEP2(ctx->llvm_builder, struct_type, parameter_address, 0, "");
@@ -290,7 +290,7 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, const AstNode *node) {
      *  ======================
      */
 
-    const AstNode *block = &ctx->file->ast.nodes[node->as.func_decl.body];
+    AstNode *block = &ctx->file->ast.nodes[node->as.func_decl.body];
 
     const BlockResult result = codegen_block(ctx, block);
 

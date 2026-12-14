@@ -24,7 +24,7 @@ void defer_context_exit(CodegenCtx *ctx) {
     ctx->defer_ctx.stack = ctx->defer_ctx.stack->previous;
 }
 
-void defer_context_append(CodegenCtx *ctx, const AstNodeId id) {
+void defer_context_append(CodegenCtx *ctx, AstNodeId id) {
     DeferStack *stack = ctx->defer_ctx.stack;
 
     if (stack->count >= stack->capacity) {
@@ -60,8 +60,8 @@ bool defer_context_emit_stacks_until_stack(CodegenCtx *ctx, DeferStack *stack) {
 
 static bool emit_stack(CodegenCtx *ctx, DeferStack *stack) {
     for (u32 i = stack->count; i > 0; i -= 1) {
-        const AstNodeId id  = stack->ids[i - 1];
-        const AstNode *node = &ctx->file->ast.nodes[id];
+        AstNodeId id  = stack->ids[i - 1];
+        AstNode *node = &ctx->file->ast.nodes[id];
 
         if (node->kind == AST_BLOCK) {
             if (!codegen_block(ctx, node)) {

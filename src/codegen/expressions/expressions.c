@@ -10,6 +10,7 @@
 #include "symbols/resolve/expressions/types.h"
 #include "symbols/symbol/kinds.h"
 #include "tokens/kinds.h"
+#include "types/builtins/types.h"
 #include "types/conversions/types.h"
 #include "types/entries/entries.h"
 #include "types/entries/kinds.h"
@@ -346,15 +347,9 @@ static LLVMValueRef codegen_function_call(CodegenCtx *ctx, AstNode *node) {
         LLVMValueRef argument = codegen_expression(ctx, argument_node);
         assert(argument != null);
 
-        argument = codegen_implicit_cast(
-            ctx,
-            argument_node,
-            argument_node->resolved_type_id,
-            argument_node->resolved_converted_type_id,
-            argument
-        );
+        argument = codegen_implicit_cast(ctx, argument_node, argument_node->resolved_type_id, argument);
 
-        if (type_is_string(ctx, argument_node->resolved_type_id)) {
+        if (type_is_slice(ctx, argument_node->resolved_type_id)) {
             if (i < symbol->as.function_symbol.parameter_count) {
                 Symbol *parameter = &ctx->ws->global_symbol_table.symbols[symbol->as.function_symbol.parameters[i]];
 
@@ -704,6 +699,29 @@ static LLVMValueRef codegen_member_access(CodegenCtx *ctx, AstNode *node) {
         TypeId integer_type = symbol->as.variant_symbol.type_id;
 
         return LLVMConstInt(type_to_llvm_type(integer_type), symbol->as.variant_symbol.value, 0);
+    }
+
+    if (symbol->kind == SYMBOL_BUILTIN) {
+        switch (symbol->as.builtin_symbol.kind) {
+        case BUILTIN_SLICE_POINTER: {
+            AstNode *identifier = &ctx->file->ast.nodes[node->as.member_access.object];
+
+            LLVMValueRef slice = codegen_expression(ctx, identifier);
+
+            return LLVMBuildExtractValue(ctx->llvm_builder, slice, 0, "");
+        }
+
+        case BUILTIN_SLICE_LENGTH: {
+            AstNode *identifier = &ctx->file->ast.nodes[node->as.member_access.object];
+
+            LLVMValueRef slice = codegen_expression(ctx, identifier);
+
+            return LLVMBuildExtractValue(ctx->llvm_builder, slice, 1, "");
+        }
+        
+        default:
+            UNREACHABLE("TODO");
+        }
     }
 
     if (symbol->kind != SYMBOL_FIELD) {
@@ -1289,8 +1307,8 @@ static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, AstNode *lhs, As
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
-    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
-    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
+    left  = codegen_implicit_cast(ctx, lhs, rhs->id, left);
+    right = codegen_implicit_cast(ctx, rhs, lhs->id, right);
 
     bool lhs_is_pointer = type_is_kind(&ctx->ws->type_table, lhs->resolved_type_id, TYPE_POINTER);
     bool rhs_is_pointer = type_is_kind(&ctx->ws->type_table, rhs->resolved_type_id, TYPE_POINTER);
@@ -1337,8 +1355,8 @@ static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, AstNode *l
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
-    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
-    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
+    left  = codegen_implicit_cast(ctx, lhs, rhs->resolved_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, lhs->resolved_type_id, right);
 
     bool lhs_is_float = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
     bool rhs_is_float = type_is_float(ctx->ws->builtin_types, rhs->resolved_type_id);
@@ -1434,8 +1452,8 @@ static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, AstNode *lhs, 
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
-    left  = codegen_implicit_cast(ctx, lhs, lhs->resolved_type_id, lhs->resolved_converted_type_id, left);
-    right = codegen_implicit_cast(ctx, rhs, rhs->resolved_type_id, rhs->resolved_converted_type_id, right);
+    left  = codegen_implicit_cast(ctx, lhs, rhs->resolved_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, lhs->resolved_type_id, right);
 
     // Resolver forces LHS and RHS to be of the same family of types. Meaning it has to be 2 floats, 2 uints, 2 ints
     bool lhs_is_float  = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
@@ -1583,7 +1601,7 @@ static LLVMValueRef codegen_binary_op_logical(CodegenCtx *ctx, AstNode *lhs, Ast
  * 
  */
 
-LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, TypeId to, LLVMValueRef value) {
+LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId to, LLVMValueRef value) {
     LLVMTypeRef type = type_to_llvm_type(to);
 
     switch (node->resolved_type_conversion) {
@@ -1592,28 +1610,6 @@ LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId from, 
 
     case TYPE_CONVERSION_FLOAT_WIDEN:
         return LLVMBuildFPExt(ctx->llvm_builder, value, type, "");
-
-    case TYPE_CONVERSION_ARRAY_TO_SLICE: {
-        value = codegen_lvalue(ctx, node);
-
-        LLVMTypeRef i64_type = LLVMInt64TypeInContext(ctx->llvm_ctx);
-
-        LLVMTypeRef array_type = type_to_llvm_type(from); 
-
-        // grab pointer
-        LLVMValueRef zero = LLVMConstInt(i64_type, 0, 0);
-        LLVMValueRef indices[] = { zero, zero };
-
-        LLVMValueRef ptr = LLVMBuildGEP2(ctx->llvm_builder, array_type, value, indices, 2, "");
-        LLVMValueRef len = LLVMConstInt(i64_type, ctx->ws->type_table.entries[from].as.array_type.size, 0);
-
-        LLVMValueRef slice = LLVMGetPoison(type_to_llvm_type(to));
-
-        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, ptr, 0, "slice.pointer");
-        slice = LLVMBuildInsertValue(ctx->llvm_builder, slice, len, 1, "slice.length");
-
-        return slice;
-    }
 
     default:
         return value;

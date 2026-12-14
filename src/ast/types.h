@@ -43,7 +43,6 @@ typedef struct {
 
     SymbolId resolved_symbol_id;
     TypeId resolved_type_id;
-    TypeId resolved_converted_type_id;
 
     SpanU32 tokens;
 

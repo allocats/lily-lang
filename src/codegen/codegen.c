@@ -45,7 +45,7 @@ static void codegen_context_destroy(CodegenCtx *ctx);
 
 static bool codegen_file(const File *file);
 static bool codegen_ast(CodegenCtx *ctx);
-static bool codegen_node(CodegenCtx *ctx, const AstNode *node);
+static bool codegen_node(CodegenCtx *ctx, AstNode *node);
 
 bool codegen(Workspace *ws) {
     assert(!(ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT));
@@ -389,10 +389,10 @@ static void codegen_context_destroy(CodegenCtx *ctx) {
  */
 
 static bool codegen_ast(CodegenCtx *ctx) {
-    const Ast *ast = &ctx->file->ast;
+    Ast *ast = &ctx->file->ast;
 
     for (u32 i = 0; i < ast->count; i += 1) {
-        const AstNode *node = &ast->nodes[i];
+        AstNode *node = &ast->nodes[i];
 
         if (node->flags & AST_FLAG_TOP_DECL) {
             if (!codegen_node(ctx, node)) {
@@ -404,7 +404,7 @@ static bool codegen_ast(CodegenCtx *ctx) {
     return true;
 }
 
-static bool codegen_node(CodegenCtx *ctx, const AstNode *node) {
+static bool codegen_node(CodegenCtx *ctx, AstNode *node) {
     switch (node->kind) {
     case AST_FUNCTION_DECL:
         return codegen_function(ctx, node) != null ? true : false;

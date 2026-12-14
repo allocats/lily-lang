@@ -16,13 +16,13 @@ TypeConversion types_implicit_conversion(TypeTable *table, BuiltinTypeIds *built
     Type *from_type = &table->entries[from];
     Type *to_type   = &table->entries[to];
 
-    if (from_type->kind == TYPE_ARRAY && to_type->kind == TYPE_SLICE) {
-        if (from_type->as.array_type.element_id == to_type->as.slice_type.element_id) {
-            return TYPE_CONVERSION_ARRAY_TO_SLICE;
-        }
-
-        return TYPE_CONVERSION_IMPOSSIBLE;
-    }
+    // if (from_type->kind == TYPE_ARRAY && to_type->kind == TYPE_SLICE) {
+    //     if (from_type->as.array_type.element_id == to_type->as.slice_type.element_id) {
+    //         return TYPE_CONVERSION_ARRAY_TO_SLICE;
+    //     }
+    //
+    //     return TYPE_CONVERSION_IMPOSSIBLE;
+    // }
 
     if (from_type->kind == TYPE_POINTER && to_type->kind ==  TYPE_POINTER) {
         if (from_type->as.pointer_type.pointee_id == builtins->type_void) {

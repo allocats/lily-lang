@@ -218,7 +218,7 @@ TypeId type_table_intern_slice(TypeTable *table, TypeId element_type_id) {
     type->symbol_id = GLOBAL_SYMBOL_ID_NONE;
 
     type->alignment = alignof(void *);
-    type->size      = sizeof(void *);
+    type->size      = sizeof(void *) + sizeof(i64);
 
     type->as.slice_type.element_id = element_type_id;
 

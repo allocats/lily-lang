@@ -8,7 +8,6 @@
 
 LLVMTypeRef type_to_llvm_type(TypeId id);
 
-bool type_is_string(CodegenCtx *ctx, TypeId id);
 bool type_is_slice(CodegenCtx *ctx, TypeId id);
 bool type_is_large(CodegenCtx *ctx, LLVMTypeRef type);
 

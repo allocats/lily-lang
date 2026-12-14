@@ -477,10 +477,7 @@ static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type
     TypeConversion rhs_conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
 
     lhs_node->resolved_type_conversion = lhs_conversion;
-    lhs_node->resolved_converted_type_id = rhs_type;
-
     rhs_node->resolved_type_conversion = rhs_conversion;
-    rhs_node->resolved_converted_type_id = lhs_type;
 
     switch (op_kind) {
     case BINARY_OP_ASSIGN:
@@ -680,7 +677,6 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
                     parameter_type_id
                 );
 
-                argument_node->resolved_converted_type_id = parameter_type_id;
                 argument_node->resolved_type_conversion = conversion;
             }
         } else {
@@ -1174,7 +1170,6 @@ static TypeId resolve_binary_op_assign(Resolver *r, AstNode *lhs, AstNode *rhs, 
     TypeConversion conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
 
     rhs->resolved_type_conversion = conversion;
-    rhs->resolved_converted_type_id = lhs_type;
 
     return lhs_type;
 }
@@ -1606,13 +1601,6 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
                 node->kind                  = AST_LITERAL;
                 node->as.literal.kind       = LITERAL_INTEGER;
                 node->as.literal.as.integer = length;
-
-            // } else if (member_symbol->as.builtin_symbol.kind == BUILTIN_SLICE_LENGTH) {
-            //     u64 length = type->as.array_type.size;
-            //
-            //     node->kind                  = AST_LITERAL;
-            //     node->as.literal.kind       = LITERAL_INTEGER;
-            //     node->as.literal.as.integer = length;
             }
         }
 
