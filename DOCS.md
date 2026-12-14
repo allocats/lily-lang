@@ -54,7 +54,7 @@
 
 ## Types
 
-Lily supports various types and provides the user with a few builtins. Lily has builtin types, pointers, structs, unions, enums, function types and arrays as part of its type system.
+Lily supports various types and provides the user with a few builtins. Lily has builtin types, pointers, structs, unions, enums, function types, slices and arrays as part of its type system.
 
 Example
 
@@ -65,6 +65,7 @@ my_other_ptr: *****i32; // pointers can point to pointers
 my_nominal: MyStruct; // variables using primitives, structs, unions and enums as their types are declared like this
 my_fn: fn(i32, i32) -> *i32; // function type
 my_array: [120]i32; // array, the size expression can be any compile time expression (this includes function calls!)
+my_slice: []i32 = my_array[0:120]; // slice 
 ```
 
 #### Builtins
