@@ -22,7 +22,6 @@
 #include <llvm-c/Target.h>
 #include <llvm-c/Types.h>
 #include <stdio.h>
-#include <sys/syscall.h>
 
 // =========== LValues (actual address) =============
 static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node);
@@ -1378,8 +1377,8 @@ static LLVMValueRef codegen_binary_op_additive(CodegenCtx *ctx, AstNode *lhs, As
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
-    left  = codegen_implicit_cast(ctx, lhs, rhs->id, left);
-    right = codegen_implicit_cast(ctx, rhs, lhs->id, right);
+    left  = codegen_implicit_cast(ctx, lhs, rhs->resolved_type_id, left);
+    right = codegen_implicit_cast(ctx, rhs, lhs->resolved_type_id, right);
 
     bool lhs_is_pointer = type_is_kind(&ctx->ws->type_table, lhs->resolved_type_id, TYPE_POINTER);
     bool rhs_is_pointer = type_is_kind(&ctx->ws->type_table, rhs->resolved_type_id, TYPE_POINTER);
@@ -1676,11 +1675,17 @@ LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId to, LL
     LLVMTypeRef type = type_to_llvm_type(to);
 
     switch (node->resolved_type_conversion) {
-    case TYPE_CONVERSION_INTEGER_WIDEN:
-        return LLVMBuildZExt(ctx->llvm_builder, value, type, "");
+    case TYPE_CONVERSION_INTEGER_WIDEN: {
+        if (type_is_signed_int(ctx->ws->builtin_types, to)) {
+            return LLVMBuildSExt(ctx->llvm_builder, value, type, "");
+        }
 
-    case TYPE_CONVERSION_FLOAT_WIDEN:
+        return LLVMBuildZExt(ctx->llvm_builder, value, type, "");
+    }
+
+    case TYPE_CONVERSION_FLOAT_WIDEN: {
         return LLVMBuildFPExt(ctx->llvm_builder, value, type, "");
+    }
 
     default:
         return value;
