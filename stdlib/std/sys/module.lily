@@ -1,0 +1,1 @@
+syscall :: fn(number: isize) -> isize #foreign;
