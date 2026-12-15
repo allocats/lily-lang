@@ -112,8 +112,11 @@ static TypeId resolve_base_type(Resolver *r, AstNodeId id) {
         }
 
         case SYMBOL_TYPE: {
-            kind = TYPE_BASE;
-            break;
+            if (!resolve_symbol(r->ws, symbol_id)) {
+                return TYPE_ID_NONE;
+            }
+
+            return symbol_get_type(r->symbol_table, symbol_id);
         }
 
         default: {

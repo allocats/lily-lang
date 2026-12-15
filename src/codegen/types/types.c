@@ -172,7 +172,7 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
 }
 
 inline bool type_is_slice(CodegenCtx *ctx, TypeId id) {
-    return id == ctx->ws->builtin_types.type_string || ctx->ws->type_table.entries[id].kind == TYPE_SLICE;
+    return ctx->ws->type_table.entries[id].kind == TYPE_SLICE;
 }
 
 bool type_is_large(CodegenCtx *ctx, LLVMTypeRef type) {

@@ -179,6 +179,17 @@ void driver_destroy(Driver *driver) {
 
     /*
      *
+     * local string interners
+     *
+     */
+    for (u8 i = 0; i < driver->local_string_interner_count; i += 1) {
+        local_string_interner_destroy(&driver->local_string_interners[i]);
+    }
+
+    lily_free(driver->local_string_interners);
+
+    /*
+     *
      * workspaces, first free the workspaces then the array holding them
      *
      */

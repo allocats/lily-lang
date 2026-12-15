@@ -86,12 +86,6 @@ void global_string_interner_init(GlobalStringInterner *interner) {
     }
 
     debug_log("Created GlobalStringInterner with %u strings and %u capacity", interner->count, interner->entry_capacity);
-
-    for (u8 i = 0; i < driver.local_string_interner_count; i += 1) {
-        local_string_interner_destroy(&driver.local_string_interners[i]);
-    }
-
-    lily_free(driver.local_string_interners);
 }
 
 void global_string_interner_destroy(GlobalStringInterner *interner) {

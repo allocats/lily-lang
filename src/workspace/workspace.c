@@ -153,38 +153,32 @@ File *workspace_get_file(Workspace *ws, FileId id) {
  */
 
 void compile_workspace(Workspace *ws) {
+
+    /*
+     *  ============================
+     *
+     *            Frontend
+     *
+     *  ============================
+     */
+
     timer_start(&ws->frontend_timer);
 
     lex_and_parse_workspace(ws);
 
-    /*
-     *
-     * note: this function frees the local string interners
-     *
-     */
     global_string_interner_init(&ws->global_string_interner);
 
-    /*
-     *
-     * get estimates and tallies of number of scopes and symbols in the target workspace
-     *
-     */
-
+    // get estimate number of scopes & symbols to allocate upfront to reduce
+    // memory allocations and reallctions during symbol resolution
     u32 scope_count_estimate  = ws->file_interner.count;
     u32 symbol_count_estimate = 0;
 
     for (u32 i = 0; i < ws->file_interner.count; i += 1) {
         File *file = ws->file_interner.entries[i];
 
-        scope_count_estimate += file->ast.top_level_declaration_count;
+        scope_count_estimate  += file->ast.top_level_declaration_count;
         symbol_count_estimate += file->ast.total_declaration_count;
     }
-
-    /*
-     *
-     * local symbol tables, we do this here to avoid as many reallocs as possible for the rest of symbol resolution
-     *
-     */
 
     u32 local_scope_count_estimate  = scope_count_estimate / driver.local_symbol_table_count;
     u32 local_symbol_count_estimate = symbol_count_estimate / driver.local_symbol_table_count;
@@ -193,8 +187,6 @@ void compile_workspace(Workspace *ws) {
         LocalSymbolTable *local_table = &driver.local_symbol_tables[i];
 
         local_symbol_table_init(local_table, local_scope_count_estimate, local_symbol_count_estimate, i);
-
-        // register builtin types
         local_symbol_table_register_builtins(local_table, &ws->global_string_interner);
     }
 
@@ -243,12 +235,7 @@ void compile_workspace(Workspace *ws) {
      * Register all the builtin types into the type table
      *
      */
-    type_table_register_builtin_types(
-        &ws->type_table,
-        &ws->global_string_interner,
-        &ws->global_symbol_table,
-        &ws->builtin_types
-    );
+    type_table_register_builtin_types(ws);
 
     builtin_scopes_init(ws);
 
@@ -263,6 +250,14 @@ void compile_workspace(Workspace *ws) {
         return;
     }
 
+    /*
+     *  ============================
+     *
+     *            Codegen
+     *
+     *  ============================
+     */
+
     timer_start(&ws->backend_timer);
 
     if (!codegen(ws)) {
@@ -271,6 +266,14 @@ void compile_workspace(Workspace *ws) {
     }
 
     timer_end(&ws->backend_timer);
+
+    /*
+     *  ============================
+     *
+     *            Linker
+     *
+     *  ============================
+     */
 
     timer_start(&ws->linker_timer);
 

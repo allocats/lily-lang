@@ -1,3 +1,3 @@
 len :: fn(str: string) -> usize {
-    return str.len;
+    return str.length;
 }
