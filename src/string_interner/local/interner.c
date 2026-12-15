@@ -83,6 +83,10 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
     local_string_intern_cstr(interner, "union");
 
     local_string_intern_cstr(interner, "const");
+    local_string_intern_cstr(interner, "size_of");
+    local_string_intern_cstr(interner, "align_of");
+    local_string_intern_cstr(interner, "type_of");
+    local_string_intern_cstr(interner, "cast");
 
     local_string_intern_cstr(interner, "if");
     local_string_intern_cstr(interner, "else");

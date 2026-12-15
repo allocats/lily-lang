@@ -33,6 +33,7 @@
     X(TOK_KW_TRUE)     \
     X(TOK_KW_NULL)     \
                        \
+    X(TOK_KW_CAST)     \
     X(TOK_KW_SIZE_OF)  \
     X(TOK_KW_ALIGN_OF) \
     X(TOK_KW_TYPE_OF)  \

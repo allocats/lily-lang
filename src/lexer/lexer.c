@@ -207,6 +207,14 @@ static void lex_word(Lexer *lexer) {
 
     case 4: {
         switch (start[0]) {
+        case 'c':
+            if (start[1] == 'a' && start[2] == 's' && start[3] == 't') {
+                token->kind = TOK_KW_CAST;
+                break;
+            }
+            token->kind = TOK_IDENTIFIER;
+            break;
+
         case 'e':
             if (start[1] == 'l' && start[2] == 's' && start[3] == 'e') {
                 token->kind = TOK_KW_ELSE;

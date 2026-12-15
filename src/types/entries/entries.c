@@ -11,7 +11,7 @@
 #define CHECK(ty, value) \
     (((value) >= ty##_MIN) && ((value) <= ty##_MAX))
 
-bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value) {
+bool type_int_can_fit_value(BuiltinTypeIds *builtins, TypeId id, i64 value) {
     if (!type_is_int(builtins, id)) {
         return false;
     }
@@ -22,79 +22,79 @@ bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value) {
 
     // ===== unsigned integers =====
 
-    if (id == builtins.type_u8) {
+    if (id == builtins->type_u8) {
         return CHECK(U8, value);
     }
 
-    if (id == builtins.type_u16) {
+    if (id == builtins->type_u16) {
         return CHECK(U16, value);
     }
 
-    if (id == builtins.type_u32) {
+    if (id == builtins->type_u32) {
         return CHECK(U32, value);
     }
 
-    if (id == builtins.type_u64) {
+    if (id == builtins->type_u64) {
         return CHECK(U64, (u64)value);
     }
 
-    if (id == builtins.type_usize) {
+    if (id == builtins->type_usize) {
         return CHECK(USIZE, (usize)value);
     }
 
     // ===== signed integers =====
 
-    if (id == builtins.type_i8) {
+    if (id == builtins->type_i8) {
         return CHECK(I8, value);
     }
 
-    if (id == builtins.type_i16) {
+    if (id == builtins->type_i16) {
         return CHECK(I16, value);
     }
 
-    if (id == builtins.type_i32) {
+    if (id == builtins->type_i32) {
         return CHECK(I32, value);
     }
 
-    if (id == builtins.type_i64) {
+    if (id == builtins->type_i64) {
         return CHECK(I64, (i64)value);
     }
 
-    if (id == builtins.type_isize) {
+    if (id == builtins->type_isize) {
         return CHECK(ISIZE, (isize)value);
     }
 
     return false;
 }
 
-inline bool type_is_kind(const TypeTable *table, TypeId id, TypeKind kind) {
+inline bool type_is_kind(TypeTable *table, TypeId id, TypeKind kind) {
     assert(id != TYPE_ID_NONE);
     return table->entries[id].kind == kind;
 }
 
-inline bool type_is_int(BuiltinTypeIds builtins, TypeId id) {
+inline bool type_is_int(BuiltinTypeIds *builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_u8 && id <= builtins.type_isize) || (id == builtins.type_char);
+    return (id >= builtins->type_u8 && id <= builtins->type_isize) || (id == builtins->type_char);
 }
 
-inline bool type_is_signed_int(BuiltinTypeIds builtins, TypeId id) {
+inline bool type_is_signed_int(BuiltinTypeIds *builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_i8 && id <= builtins.type_isize);
+    return (id >= builtins->type_i8 && id <= builtins->type_isize);
 }
 
-inline bool type_is_unsigned_int(BuiltinTypeIds builtins, TypeId id) {
+inline bool type_is_unsigned_int(BuiltinTypeIds *builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_u8 && id <= builtins.type_usize) || (id == builtins.type_char);
+    return (id >= builtins->type_u8 && id <= builtins->type_usize) || (id == builtins->type_char);
 }
 
-inline bool type_is_float(BuiltinTypeIds builtins, TypeId id) {
+inline bool type_is_float(BuiltinTypeIds *builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id == builtins.type_f32 || id == builtins.type_f64);
+    return (id == builtins->type_f32 || id == builtins->type_f64);
 }
 
-inline bool type_is_numeric(BuiltinTypeIds builtins, TypeId id) {
+inline bool type_is_numeric(BuiltinTypeIds *builtins, TypeId id) {
     assert(id != TYPE_ID_NONE);
-    return (id >= builtins.type_u8 && id <= builtins.type_f64);
+    return (id >= builtins->type_u8 && id <= builtins->type_f64);
 }
 
 inline bool type_is_structure(TypeTable *table, TypeId id) {
@@ -157,7 +157,7 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
      * both are signed ints
      *
      */
-    if (type_is_signed_int(*builtins, lhs) && type_is_signed_int(*builtins, rhs)) {
+    if (type_is_signed_int(builtins, lhs) && type_is_signed_int(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -166,7 +166,7 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
      * both are unsigned ints
      *
      */
-    if (type_is_unsigned_int(*builtins, lhs) && type_is_unsigned_int(*builtins, rhs)) {
+    if (type_is_unsigned_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -175,7 +175,7 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
      * both are floats
      *
      */
-    if (type_is_float(*builtins, lhs) && type_is_float(*builtins, rhs)) {
+    if (type_is_float(builtins, lhs) && type_is_float(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -184,7 +184,7 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
      * unsigned -> signed IF the signed type is larger, therefore lossless conversion
      *
      */
-    if (type_is_signed_int(*builtins, lhs) && type_is_unsigned_int(*builtins, rhs)) {
+    if (type_is_signed_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {
         return lhs_size > rhs_size;
     }
 
@@ -224,15 +224,15 @@ bool type_can_cast_to(TypeTable *table, BuiltinTypeIds *builtins, TypeId from, T
         return false;
     }
 
-    bool from_is_integer = type_is_int(*builtins, from);
-    bool to_is_integer   = type_is_int(*builtins, to);
+    bool from_is_integer = type_is_int(builtins, from);
+    bool to_is_integer   = type_is_int(builtins, to);
 
     if (from_is_integer && to_is_integer) {
         return true;
     }
 
-    bool from_is_float = type_is_float(*builtins, from);
-    bool to_is_float   = type_is_float(*builtins, to);
+    bool from_is_float = type_is_float(builtins, from);
+    bool to_is_float   = type_is_float(builtins, to);
 
     if (from_is_float && to_is_float) {
         return true;
@@ -282,7 +282,7 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
      * both are signed ints
      *
      */
-    if (type_is_signed_int(*builtins, lhs) && type_is_signed_int(*builtins, rhs)) {
+    if (type_is_signed_int(builtins, lhs) && type_is_signed_int(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -291,7 +291,7 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
      * both are unsigned ints
      *
      */
-    if (type_is_unsigned_int(*builtins, lhs) && type_is_unsigned_int(*builtins, rhs)) {
+    if (type_is_unsigned_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -300,7 +300,7 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
      * both are floats
      *
      */
-    if (type_is_float(*builtins, lhs) && type_is_float(*builtins, rhs)) {
+    if (type_is_float(builtins, lhs) && type_is_float(builtins, rhs)) {
         return lhs_size >= rhs_size;
     }
 
@@ -309,7 +309,7 @@ bool types_are_arithmeticable(TypeTable *table, BuiltinTypeIds *builtins, TypeId
      * unsigned -> signed IF the signed type is larger, therefore lossless conversion
      *
      */
-    if (type_is_signed_int(*builtins, lhs) && type_is_unsigned_int(*builtins, rhs)) {
+    if (type_is_signed_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {
         return lhs_size > rhs_size;
     }
 
@@ -338,15 +338,15 @@ bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
         return true;
     }
 
-    if (type_is_unsigned_int(*builtins, lhs) && type_is_unsigned_int(*builtins, rhs)) {
+    if (type_is_unsigned_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {
         return true;
     }
 
-    if (type_is_signed_int(*builtins, lhs) && type_is_signed_int(*builtins, rhs)) {
+    if (type_is_signed_int(builtins, lhs) && type_is_signed_int(builtins, rhs)) {
         return true;
     }
 
-    if (type_is_float(*builtins, lhs) && type_is_float(*builtins, rhs)) {
+    if (type_is_float(builtins, lhs) && type_is_float(builtins, rhs)) {
         return true;
     }
 

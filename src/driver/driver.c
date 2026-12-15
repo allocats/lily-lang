@@ -149,7 +149,7 @@ void driver_init(Driver *driver, const char *home) {
     driver->workspace_count    = 0;
     driver->workspace_capacity = 8;
 
-    driver->default_workspace = create_workspace(STR8_FROM_CSTR("Lily Program"));
+    driver->default_workspace = create_workspace(STR8_FROM_CSTR("Program"));
 }
 
 void driver_destroy(Driver *driver) {

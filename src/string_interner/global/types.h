@@ -12,6 +12,8 @@
  */
 typedef struct {
     StringId **ids;
+
+    u32 *counts;
 } GlobalStringRemapper;
 
 /*

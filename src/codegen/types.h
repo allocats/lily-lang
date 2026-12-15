@@ -186,7 +186,7 @@ typedef struct {
      * The current workspace
      *
      */
-    const Workspace *ws;
+    Workspace *ws;
 
     /*
      *

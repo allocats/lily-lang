@@ -89,7 +89,7 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
                 return false;
             }
 
-            if (!types_are_assignable(r->type_table, &r->builtin_types, type_id, expr_type_id)) {
+            if (!types_are_assignable(r->type_table, r->builtin_types, type_id, expr_type_id)) {
                 resolver_mismatched_types(r, init_expr_node, type_id, expr_type_id);
                 symbol->state = RESOLVE_ERROR;
                 return false;
@@ -110,7 +110,7 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
         symbol->as.variable_symbol.type_id = type_id;
     }
 
-    if (node->resolved_type_id == r->builtin_types.type_void) {
+    if (node->resolved_type_id == r->builtin_types->type_void) {
         str8 msg = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
 
         str8 name_str = r->ws->global_string_interner.entries[global_string_id].str;
@@ -232,7 +232,7 @@ TypeId resolve_return_statement(Resolver *r, AstNode *node, TypeId expected_type
     assert(node->kind == AST_RETURN_STMT);
 
     if (node->as.return_stmt.expr == AST_NODE_ID_NONE) {
-        if (expected_type == r->builtin_types.type_void) {
+        if (expected_type == r->builtin_types->type_void) {
             return expected_type;
         } else {
             AstNode *expression = &r->ast->nodes[node->as.return_stmt.expr];
@@ -260,7 +260,7 @@ TypeId resolve_return_statement(Resolver *r, AstNode *node, TypeId expected_type
     node->resolved_type_id = expression_type_id;
 
     if (expected_type != TYPE_ID_NONE) {
-        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, expression_type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, expected_type, expression_type_id)) {
             resolver_mismatched_types(r, node, expected_type, expression_type_id);
             return TYPE_ID_NONE;
         }
@@ -282,7 +282,7 @@ TypeId resolve_return_statement(Resolver *r, AstNode *node, TypeId expected_type
 TypeId resolve_if_statement(Resolver *r, AstNode *node, TypeId expected_type) {
     assert(node->kind == AST_IF_STMT);
 
-    TypeId bool_type = r->builtin_types.type_bool;
+    TypeId bool_type = r->builtin_types->type_bool;
 
     u32 branch_count = node->as.if_stmt.branches.count;
 
@@ -343,7 +343,7 @@ TypeId resolve_if_statement(Resolver *r, AstNode *node, TypeId expected_type) {
 TypeId resolve_while_loop(Resolver *r, AstNode *node, TypeId expected_type) {
     assert(node->kind == AST_WHILE_LOOP);
 
-    TypeId bool_type = r->builtin_types.type_bool;
+    TypeId bool_type = r->builtin_types->type_bool;
 
     AstNodeId condition_id  = node->as.while_loop.condition;
     AstNode *condition_node = &r->ast->nodes[condition_id];
@@ -409,8 +409,8 @@ TypeId resolve_for_loop(Resolver *r, AstNode *node, TypeId expected_type) {
         return TYPE_ID_NONE;
     }
 
-    if (cond_type != r->builtin_types.type_bool) {
-        resolver_mismatched_types(r, cond_node, r->builtin_types.type_bool, cond_type);
+    if (cond_type != r->builtin_types->type_bool) {
+        resolver_mismatched_types(r, cond_node, r->builtin_types->type_bool, cond_type);
 
         return TYPE_ID_NONE;
     }

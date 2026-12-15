@@ -36,14 +36,16 @@ void global_string_interner_init(GlobalStringInterner *interner) {
 
     u32 local_count = driver.local_string_interner_count;
 
-    remapper.ids = lily_alloc(sizeof(StringId *) * local_count);
+    remapper.ids    = lily_alloc(sizeof(StringId *) * local_count);
+    remapper.counts = lily_alloc(sizeof(u32) * local_count);
 
     u32 local_string_count = 128;
 
     for (u8 i = 0; i < local_count; i += 1) {
         u32 count = local_interners[i].count;
 
-        remapper.ids[i] = lily_alloc(sizeof(StringId) * count);
+        remapper.ids[i]    = lily_alloc(sizeof(StringId) * count);
+        remapper.counts[i] = count;
 
         local_string_count += count;
     }
@@ -287,6 +289,10 @@ static void resize_entries(GlobalStringInterner *interner) {
 inline StringId global_string_from_local_id(StringId id) {
     StringId local_id = local_string_get_id(id);
     u8 interner_id    = local_string_get_interner_id(id);
+
+    // TODO: Remove these in prod
+    assert(interner_id < driver.local_string_interner_count);
+    assert(local_id < remapper.counts[interner_id]);
 
     return remapper.ids[interner_id][local_id];
 }

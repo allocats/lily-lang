@@ -31,7 +31,7 @@ static TypeId resolve_array_type(Resolver *r, AstTypeArray type);
 
 TypeId resolve_type_expression(Resolver *r, AstNodeId expr_id) {
     if (expr_id == AST_NODE_ID_NONE) {
-        return r->ws->builtin_types.type_void;
+        return r->builtin_types->type_void;
     }
 
     AstNode *node = &r->ast->nodes[expr_id];
@@ -44,7 +44,7 @@ TypeId resolve_type_expression(Resolver *r, AstNodeId expr_id) {
         return resolve_pointer_type(r, node->as.pointer_type.base_type);
 
     case AST_TYPE_VARIADIC:
-        return r->builtin_types.type_va_list;
+        return r->builtin_types->type_va_list;
 
     case AST_TYPE_SLICE:
         return resolve_slice_type(r, node->as.slice_type.element);
@@ -278,7 +278,7 @@ static TypeId resolve_array_type(Resolver *r, AstTypeArray type) {
 
     AstNode *size_expr_node = &r->file->ast.nodes[type.size_expr];
 
-    TypeId type_id = resolve_expression(r, size_expr_node, r->builtin_types.type_usize);
+    TypeId type_id = resolve_expression(r, size_expr_node, r->builtin_types->type_usize);
 
     if (type_id == TYPE_ID_NONE) {
         return TYPE_ID_NONE;

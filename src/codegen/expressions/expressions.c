@@ -54,6 +54,9 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node);
 // =========== Array Literal =============
 static LLVMValueRef codegen_array_literal(CodegenCtx *ctx, AstNode *node);
 
+// =========== Casting =============
+static LLVMValueRef codegen_cast(CodegenCtx *ctx, AstNode *node);
+
 // =========== Unary Op =============
 static LLVMValueRef codegen_unary_op(CodegenCtx *ctx, AstNode *node);
 
@@ -103,6 +106,9 @@ LLVMValueRef codegen_expression(CodegenCtx *ctx, AstNode *node) {
     case AST_ARRAY_LITERAL:
         return codegen_array_literal(ctx, node);
 
+    case AST_CAST:
+        return codegen_cast(ctx, node);
+
     case AST_UNARY_OP:
         return codegen_unary_op(ctx, node);
 
@@ -140,7 +146,7 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node) {
     }
 
     case AST_MEMBER_ACCESS: {
-        const TypeTable *types = &ctx->ws->type_table;
+        TypeTable *types = &ctx->ws->type_table;
         AstNode *object  = &ctx->file->ast.nodes[node->as.member_access.object];
 
         TypeId type_id = object->resolved_type_id;
@@ -1016,6 +1022,52 @@ static LLVMValueRef codegen_array_literal(CodegenCtx *ctx, AstNode *node) {
 
     return result;
 }
+/* 
+ *
+ * ===========================================
+ *
+ *                 Casting
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMValueRef codegen_cast(CodegenCtx *ctx, AstNode *node) {
+    // check the value exprssion first
+    AstNode *expression_node = &ctx->file->ast.nodes[node->as.cast.expr];
+    TypeId   expression_type = expression_node->resolved_type_id;
+
+    bool src_is_signed = false;
+
+    if (
+        type_is_signed_int(&ctx->ws->builtin_types, expression_type) || 
+        type_is_float(&ctx->ws->builtin_types, expression_type)) 
+    {
+        src_is_signed = true;
+    }
+
+    // then the type expression
+    TypeId type_id = node->resolved_type_id;
+
+    bool dest_is_signed = false;
+
+    if (
+        type_is_signed_int(&ctx->ws->builtin_types, type_id) || 
+        type_is_float(&ctx->ws->builtin_types, type_id)) 
+    {
+        dest_is_signed = true;
+    }
+
+    // expression
+    LLVMValueRef value = codegen_expression(ctx, expression_node); 
+
+    // Build the cast
+    LLVMTypeRef type = type_to_llvm_type(type_id);
+
+    LLVMOpcode op = LLVMGetCastOpcode(value, src_is_signed, type, dest_is_signed);
+
+    return LLVMBuildCast(ctx->llvm_builder, op, value, type, "");
+}
 
 /* 
  *
@@ -1428,11 +1480,11 @@ static LLVMValueRef codegen_binary_op_multiplicative(CodegenCtx *ctx, AstNode *l
     left  = codegen_implicit_cast(ctx, lhs, rhs->resolved_type_id, left);
     right = codegen_implicit_cast(ctx, rhs, lhs->resolved_type_id, right);
 
-    bool lhs_is_float = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
-    bool rhs_is_float = type_is_float(ctx->ws->builtin_types, rhs->resolved_type_id);
+    bool lhs_is_float = type_is_float(&ctx->ws->builtin_types, lhs->resolved_type_id);
+    bool rhs_is_float = type_is_float(&ctx->ws->builtin_types, rhs->resolved_type_id);
 
-    bool lhs_is_signed = type_is_signed_int(ctx->ws->builtin_types, lhs->resolved_type_id);
-    bool rhs_is_signed = type_is_signed_int(ctx->ws->builtin_types, rhs->resolved_type_id);
+    bool lhs_is_signed = type_is_signed_int(&ctx->ws->builtin_types, lhs->resolved_type_id);
+    bool rhs_is_signed = type_is_signed_int(&ctx->ws->builtin_types, rhs->resolved_type_id);
 
     switch (op) {
     case TOK_STAR: {
@@ -1498,7 +1550,7 @@ static LLVMValueRef codegen_binary_op_shift(CodegenCtx *ctx, AstNode *lhs, AstNo
     LLVMValueRef left  = codegen_expression(ctx, lhs);
     LLVMValueRef right = codegen_expression(ctx, rhs);
 
-    bool lhs_is_signed = type_is_signed_int(ctx->ws->builtin_types, lhs->resolved_type_id);
+    bool lhs_is_signed = type_is_signed_int(&ctx->ws->builtin_types, lhs->resolved_type_id);
 
     switch (op) {
     case TOK_SHL: {
@@ -1526,8 +1578,8 @@ static LLVMValueRef codegen_binary_op_comparison(CodegenCtx *ctx, AstNode *lhs, 
     right = codegen_implicit_cast(ctx, rhs, lhs->resolved_type_id, right);
 
     // Resolver forces LHS and RHS to be of the same family of types. Meaning it has to be 2 floats, 2 uints, 2 ints
-    bool lhs_is_float  = type_is_float(ctx->ws->builtin_types, lhs->resolved_type_id);
-    bool lhs_is_signed = type_is_signed_int(ctx->ws->builtin_types, lhs->resolved_type_id);
+    bool lhs_is_float  = type_is_float(&ctx->ws->builtin_types, lhs->resolved_type_id);
+    bool lhs_is_signed = type_is_signed_int(&ctx->ws->builtin_types, lhs->resolved_type_id);
 
     switch (op) {
     case TOK_EQ_EQ: {
@@ -1676,7 +1728,7 @@ LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId to, LL
 
     switch (node->resolved_type_conversion) {
     case TYPE_CONVERSION_INTEGER_WIDEN: {
-        if (type_is_signed_int(ctx->ws->builtin_types, to)) {
+        if (type_is_signed_int(&ctx->ws->builtin_types, to)) {
             return LLVMBuildSExt(ctx->llvm_builder, value, type, "");
         }
 

@@ -364,11 +364,13 @@ static AstNodeId parse_unary(Parser *p) {
     Token operator_tok = parser_peek(p);
 
     if (is_unary_op(operator_tok.kind)) {
+        TokenKind kind = operator_tok.kind;
+
         u32 starting_token_index = p->cursor;
 
         parser_advance(p); // advance past `operator`
 
-        if (operator_tok.kind == TOK_KW_SIZE_OF || operator_tok.kind == TOK_KW_ALIGN_OF) {
+        if (kind == TOK_KW_SIZE_OF || kind == TOK_KW_ALIGN_OF || kind == TOK_KW_CAST) {
             AstNodeId id = parser_create_node(p);
 
             if (!parser_check(p, TOK_L_PAREN)) {
@@ -429,18 +431,34 @@ static AstNodeId parse_unary(Parser *p) {
 
             parser_advance(p);
 
+            if (kind == TOK_KW_CAST) {
+                AstNodeId expr_id = parse_unary(p);
+
+                if (parser_is_node(p, expr_id, AST_ERROR)) {
+                    return parser_error(p, id, RECOVERY_EXPRESSION);
+                }
+
+                AstNode *node = parser_get_node(p, id);
+
+                node->kind         = AST_CAST;
+                node->as.cast.type = type_expr;
+                node->as.cast.expr = expr_id;
+                node->tokens.start = starting_token_index;
+                node->tokens.end   = p->cursor;
+
+                return id;
+            }
+
             AstNode *node = parser_get_node(p, id);
 
-            node->kind = AST_UNARY_OP;
-
-            node->as.unary_op.op      = operator_tok.kind;
+            node->kind                = AST_UNARY_OP;
+            node->as.unary_op.op      = kind;
             node->as.unary_op.operand = type_expr;
-
-            node->tokens.start = starting_token_index;
-            node->tokens.end   = p->cursor;
+            node->tokens.start        = starting_token_index;
+            node->tokens.end          = p->cursor;
 
             return id;
-        } else if (operator_tok.kind == TOK_KW_TYPE_OF) {
+        } else if (kind == TOK_KW_TYPE_OF) {
             AstNodeId id = parser_create_node(p);
 
             if (!parser_check(p, TOK_L_PAREN)) {
@@ -505,7 +523,7 @@ static AstNodeId parse_unary(Parser *p) {
 
             node->kind = AST_UNARY_OP;
 
-            node->as.unary_op.op      = operator_tok.kind;
+            node->as.unary_op.op      = kind;
             node->as.unary_op.operand = operand_id;
 
             node->tokens.start = starting_token_index;
@@ -513,18 +531,23 @@ static AstNodeId parse_unary(Parser *p) {
 
             return id;
         } else {
+            AstNodeId id  = parser_create_node(p);
+
             AstNodeId operand_id = parse_unary(p);
 
-            AstNodeId id  = parser_create_node(p);
+            if (parser_is_node(p, operand_id, AST_ERROR)) {
+                return parser_error(p, id, RECOVERY_EXPRESSION);
+            }
+
             AstNode *node = parser_get_node(p, id);
 
             node->kind = AST_UNARY_OP;
 
-            node->as.unary_op.op      = operator_tok.kind;
+            node->as.unary_op.op      = kind;
             node->as.unary_op.operand = operand_id;
 
             node->tokens.start = starting_token_index;
-            node->tokens.end   = p->cursor - 1;
+            node->tokens.end   = p->cursor;
 
             return id;
         }
@@ -1130,6 +1153,7 @@ static bool is_unary_op(TokenKind kind) {
     case TOK_MINUS:
     case TOK_BANG:
     case TOK_TILDE:
+    case TOK_KW_CAST:
     case TOK_KW_TYPE_OF:
     case TOK_KW_SIZE_OF:
     case TOK_KW_ALIGN_OF:

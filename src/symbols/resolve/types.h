@@ -47,7 +47,7 @@ typedef struct {
     /*
      * Builtin types -> ws.builtin_types
      */
-    BuiltinTypeIds builtin_types;
+    BuiltinTypeIds *builtin_types;
 
     /*
      * Current symbol

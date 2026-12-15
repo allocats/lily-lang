@@ -14,6 +14,7 @@ void resolver_cannot_address_constant(Resolver *r, AstNode *node, StringId name_
 void resolver_lhs_is_not_lvalue(Resolver *r, AstNode *node);
 void resolver_mismatched_types(Resolver *r, AstNode *node, TypeId lhs, TypeId rhs);
 void resolver_cannot_compare_types(Resolver *r, AstNode *node, TypeId expected, TypeId found);
+void resolver_cannot_cast_to_type(Resolver *r, AstNode *node, TypeId from, TypeId to);
 void resolver_expected_int(Resolver *r, AstNode *node, TypeId found);
 void resolver_expected_unsigned_int(Resolver *r, AstNode *node, TypeId found);
 void resolver_type_is_not_comparable(Resolver *r, AstNode *node, TypeId found);

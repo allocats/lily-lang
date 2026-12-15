@@ -97,6 +97,7 @@ typedef struct {
          */
         AstIdentifier identifier;
         AstLiteral literal;
+        AstCast cast;
 
         AstBinaryOp binary_op;
         AstUnaryOp unary_op;

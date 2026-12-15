@@ -172,7 +172,7 @@ void builtin_scopes_init(Workspace *ws) {
         symbol->kind = SYMBOL_BUILTIN;
         symbol->state = RESOLVE_RESOLVED;
         symbol->as.builtin_symbol.kind = BUILTIN_ARRAY_LENGTH;
-        symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
+        symbol->as.builtin_symbol.type_id = ws->builtin_types.type_usize;
     }
 
     {
@@ -202,6 +202,6 @@ void builtin_scopes_init(Workspace *ws) {
         length_symbol->kind = SYMBOL_BUILTIN;
         length_symbol->state = RESOLVE_RESOLVED;
         length_symbol->as.builtin_symbol.kind = BUILTIN_SLICE_LENGTH;
-        length_symbol->as.builtin_symbol.type_id = ws->builtin_types.type_i64;
+        length_symbol->as.builtin_symbol.type_id = ws->builtin_types.type_usize;
     }
 }

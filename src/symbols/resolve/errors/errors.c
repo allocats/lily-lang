@@ -328,7 +328,7 @@ void resolver_mismatched_types(Resolver *r, AstNode *node, TypeId expected, Type
 
     char *help_ptr = null;
 
-    if (type_can_cast_to(r->type_table, &r->builtin_types, found, expected)) {
+    if (type_can_cast_to(r->type_table, r->builtin_types, found, expected)) {
         str8 help = DIAGNOSTIC_ALLOC_MSG(engine);
 
         snprintf(help.ptr, help.len, "try casting to '%s', cast(%s)(...)", expected_str.ptr, expected_str.ptr);
@@ -346,6 +346,26 @@ void resolver_mismatched_types(Resolver *r, AstNode *node, TypeId expected, Type
     );
 }
 
+void resolver_cannot_cast_to_type(Resolver *r, AstNode *node, TypeId from, TypeId to) {
+    DiagnosticEngine *engine = &driver.global_diagnostic_engine;
+
+    str8 to_str = type_to_diagnostic_str(r, engine, to);
+    str8 from_str = type_to_diagnostic_str(r, engine, from);
+
+    str8 msg = DIAGNOSTIC_ALLOC_MSG(engine);
+
+    snprintf(msg.ptr, msg.len, "cannot cast type from '%s' to '%s'", from_str.ptr, to_str.ptr);
+
+    diagnostic_add_token_span(
+        engine,
+        r->file,
+        DIAG_ERROR,
+        node->tokens,
+        msg.ptr,
+        null
+    );
+}
+
 void resolver_cannot_compare_types(Resolver *r, AstNode *node, TypeId lhs, TypeId rhs) {
     DiagnosticEngine *engine = &driver.global_diagnostic_engine;
 
@@ -358,7 +378,7 @@ void resolver_cannot_compare_types(Resolver *r, AstNode *node, TypeId lhs, TypeI
 
     char *help_ptr = null;
 
-    if (type_can_cast_to(r->type_table, &r->builtin_types, rhs, lhs)) {
+    if (type_can_cast_to(r->type_table, r->builtin_types, rhs, lhs)) {
         str8 help = DIAGNOSTIC_ALLOC_MSG(engine);
 
         snprintf(help.ptr, help.len, "try casting to '%s', cast(%s)(...)", lhs_str.ptr, lhs_str.ptr);

@@ -8,7 +8,6 @@
 #include "interpreter/interpreter.h"
 #include "interpreter/value/types.h"
 #include "interpreter/value/value.h"
-#include "parser/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/resolve/errors/errors.h"
 #include "symbols/resolve/expressions/types.h"
@@ -41,6 +40,7 @@ extern Driver driver;
 static TypeId resolve_execute(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_identifier(Resolver *r, AstNode *node);
 static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type);
+static TypeId resolve_cast(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type);
 static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_type);
@@ -86,6 +86,9 @@ static TypeId resolve(Resolver *r, AstNode *node, TypeId expected_type) {
 
     case AST_LITERAL:
         return resolve_literal(r, node, expected_type);
+
+    case AST_CAST:
+        return resolve_cast(r, node, expected_type);
 
     case AST_UNARY_OP:
         return resolve_unary_op(r, node, expected_type);
@@ -208,32 +211,32 @@ static TypeId resolve_identifier(Resolver *r, AstNode *node) {
 static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type) {
     switch (node->as.literal.kind) {
     case LITERAL_BOOL: {
-        return r->builtin_types.type_bool;
+        return r->builtin_types->type_bool;
     }
 
     case LITERAL_CHAR: {
-        return r->builtin_types.type_char;
+        return r->builtin_types->type_char;
     }
 
     case LITERAL_NULL: {
         if (expected_type != TYPE_ID_NONE && type_is_kind(r->type_table, expected_type, TYPE_POINTER)) {
             return expected_type;
         } else {
-            return type_table_intern_pointer(r->type_table, r->builtin_types.type_void);
+            return type_table_intern_pointer(r->type_table, r->builtin_types->type_void);
         }
     }
 
     case LITERAL_STRING: {
         node->as.literal.as.string = global_string_from_local_id(node->as.literal.as.string);
-        // return type_table_intern_pointer(r->type_table, r->builtin_types.type_u8);
-        return r->builtin_types.type_string;
+        // return type_table_intern_pointer(r->type_table, r->builtin_types->type_u8);
+        return r->builtin_types->type_string;
     }
 
     case LITERAL_FLOATING: {
         if (expected_type != TYPE_ID_NONE && type_is_float(r->builtin_types, expected_type)) {
             return expected_type;
         } else {
-            return r->builtin_types.type_f64;
+            return r->builtin_types->type_f64;
         }
     }
 
@@ -241,7 +244,7 @@ static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type) 
         if (expected_type != TYPE_ID_NONE && type_is_int(r->builtin_types, expected_type)) {
             return expected_type;
         } else {
-            return r->builtin_types.type_i64;
+            return r->builtin_types->type_i64;
         }
     }
     }
@@ -249,10 +252,42 @@ static TypeId resolve_literal(Resolver *r, AstNode *node, TypeId expected_type) 
     return TYPE_ID_NONE;
 }
 
+static TypeId resolve_cast(Resolver *r, AstNode *node, TypeId expected_type) {
+    TypeId to_type_id = resolve_type_expression(r, node->as.cast.type);
+
+    if (to_type_id == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    AstNode *expr_node = &r->file->ast.nodes[node->as.cast.expr];
+
+    TypeId from_type_id = resolve_expression(r, expr_node, TYPE_ID_NONE);
+
+    if (from_type_id == TYPE_ID_NONE) {
+        return TYPE_ID_NONE;
+    }
+
+    if (!type_can_cast_to(r->type_table, r->builtin_types, from_type_id, to_type_id)) {
+        resolver_cannot_cast_to_type(r, node, from_type_id, to_type_id);
+        return TYPE_ID_NONE;
+    }
+
+    if (expected_type != TYPE_ID_NONE) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, to_type_id, expected_type)) {
+            resolver_mismatched_types(r, node, expected_type, to_type_id);
+            return TYPE_ID_NONE;
+        }
+    }
+
+    node->resolved_type_id = to_type_id;
+
+    return to_type_id;
+}
+
 static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type) {
     AstNode *operand_node = &r->ast->nodes[node->as.unary_op.operand];
 
-    const TypeId i64_type = r->builtin_types.type_i64;
+    const TypeId i64_type = r->builtin_types->type_i64;
 
     // ===== Operand type hint =====
     TypeId operand_type_hint = TYPE_ID_NONE;
@@ -267,7 +302,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
     }
 
     case TOK_BANG: {
-        operand_type_hint = r->builtin_types.type_bool;
+        operand_type_hint = r->builtin_types->type_bool;
         break;
     }
 
@@ -319,7 +354,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
 
         TypeId pointee_id = r->type_table->entries[operand_type_id].as.pointer_type.pointee_id;
 
-        if (pointee_id == r->builtin_types.type_void) {
+        if (pointee_id == r->builtin_types->type_void) {
             diagnostic_add_token_span(
                 &driver.global_diagnostic_engine,
                 r->file,
@@ -336,7 +371,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
     }
 
     case TOK_BANG: {
-        TypeId bool_type_id = r->builtin_types.type_bool;
+        TypeId bool_type_id = r->builtin_types->type_bool;
 
         if (operand_type_id != bool_type_id) {
             resolver_mismatched_types(r, operand_node, bool_type_id, operand_type_id);
@@ -347,7 +382,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
     }
 
     case TOK_PLUS: {
-        BuiltinTypeIds builtins = r->builtin_types;
+        BuiltinTypeIds *builtins = r->builtin_types;
 
         if (!type_is_float(builtins, operand_type_id) && !type_is_int(builtins, operand_type_id)) {
             resolver_cannot_apply_unary_op(r, node, '+', operand_type_id);
@@ -358,7 +393,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
     }
 
     case TOK_MINUS: {
-        BuiltinTypeIds builtins = r->builtin_types;
+        BuiltinTypeIds *builtins = r->builtin_types;
 
         if (!type_is_float(builtins, operand_type_id) && !type_is_signed_int(builtins, operand_type_id)) {
             resolver_cannot_apply_unary_op(r, node, '-', operand_type_id);
@@ -369,9 +404,9 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
     }
 
     case TOK_TILDE: {
-        BuiltinTypeIds builtins = r->builtin_types;
+        BuiltinTypeIds *builtins = r->builtin_types;
 
-        if (operand_type_id != builtins.type_bool && !type_is_int(builtins, operand_type_id)) {
+        if (operand_type_id != builtins->type_bool && !type_is_int(builtins, operand_type_id)) {
             resolver_cannot_apply_unary_op(r, node, '~', operand_type_id);
             return TYPE_ID_NONE;
         }
@@ -452,7 +487,7 @@ static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type
         break;
 
     case BINARY_OP_LOGICAL:
-        lhs_hint = r->builtin_types.type_bool;
+        lhs_hint = r->builtin_types->type_bool;
         break;
 
     case BINARY_OP_ASSIGN:
@@ -478,8 +513,8 @@ static TypeId resolve_binary_op(Resolver *r, AstNode *node, TypeId expected_type
         lhs_type = resolve_expression(r, lhs_node, rhs_type);
     }
 
-    TypeConversion lhs_conversion = types_implicit_conversion(r->type_table, &r->builtin_types, lhs_type, rhs_type);
-    TypeConversion rhs_conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
+    TypeConversion lhs_conversion = types_implicit_conversion(r->type_table, r->builtin_types, lhs_type, rhs_type);
+    TypeConversion rhs_conversion = types_implicit_conversion(r->type_table, r->builtin_types, rhs_type, lhs_type);
 
     lhs_node->resolved_type_conversion = lhs_conversion;
     rhs_node->resolved_type_conversion = rhs_conversion;
@@ -668,7 +703,7 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
                 continue;
             }
 
-            if (!types_are_assignable(r->type_table, &r->builtin_types, parameter_type_id, argument_type_id)) {
+            if (!types_are_assignable(r->type_table, r->builtin_types, parameter_type_id, argument_type_id)) {
                 resolver_mismatched_types(r, argument_node, parameter_type_id, argument_type_id);
 
                 failed = true;
@@ -677,7 +712,7 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
             if (!failed) {
                 TypeConversion conversion = types_implicit_conversion(
                     r->type_table,
-                    &r->builtin_types,
+                    r->builtin_types,
                     argument_type_id,
                     parameter_type_id
                 );
@@ -700,7 +735,7 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
     TypeId return_type_id = callee_symbol->as.function_symbol.return_type_id;
 
     if (expected_type != TYPE_ID_NONE) {
-        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, return_type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, expected_type, return_type_id)) {
             resolver_mismatched_types(r, node, expected_type, return_type_id);
 
             return TYPE_ID_NONE;
@@ -711,7 +746,7 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
         if (r->ws->options.optimisation_level & OPT_RELEASE) {
             node->kind = AST_NO_OP;
 
-            return r->builtin_types.type_void;
+            return r->builtin_types->type_void;
         }
     }
 
@@ -770,7 +805,7 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
     }
 
     if (expected_type != TYPE_ID_NONE) {
-        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, element_type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, expected_type, element_type_id)) {
             resolver_mismatched_types(r, identifier_node, expected_type, identifier_type);
             return TYPE_ID_NONE;
         }
@@ -778,7 +813,7 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
 
     AstNode *index_expr_node = &r->file->ast.nodes[node->as.index.index_expr];
 
-    TypeId index_expr_type = resolve_expression(r, index_expr_node, r->builtin_types.type_usize);
+    TypeId index_expr_type = resolve_expression(r, index_expr_node, r->builtin_types->type_usize);
 
     if (index_expr_type == TYPE_ID_NONE) {
         return TYPE_ID_NONE;
@@ -850,7 +885,7 @@ static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type) {
 
     AstNode *low_node = &r->file->ast.nodes[node->as.slice.low];
 
-    TypeId low_type = resolve_expression(r, low_node, r->builtin_types.type_usize);
+    TypeId low_type = resolve_expression(r, low_node, r->builtin_types->type_usize);
 
     if (low_type == TYPE_ID_NONE) {
         return TYPE_ID_NONE;
@@ -863,7 +898,7 @@ static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type) {
 
     AstNode *high_node = &r->file->ast.nodes[node->as.slice.high];
 
-    TypeId high_type = resolve_expression(r, high_node, r->builtin_types.type_usize);
+    TypeId high_type = resolve_expression(r, high_node, r->builtin_types->type_usize);
 
     if (high_type == TYPE_ID_NONE) {
         return TYPE_ID_NONE;
@@ -885,7 +920,7 @@ static TypeId resolve_slice(Resolver *r, AstNode *node, TypeId expected_type) {
     TypeId slice = type_table_intern_slice(r->type_table, element_type_id);
 
     if (expected_type != TYPE_ID_NONE) {
-        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, slice)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, expected_type, slice)) {
             resolver_mismatched_types(r, identifier_node, expected_type, slice);
             return TYPE_ID_NONE;
         }
@@ -1070,7 +1105,7 @@ static TypeId resolve_struct_literal(Resolver *r, AstNode *node, TypeId expected
             continue;
         }
 
-        if (!types_are_assignable(r->type_table, &r->builtin_types, field_type_id, value_type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, field_type_id, value_type_id)) {
             resolver_mismatched_types(r, value_node, field_type_id, value_type_id);
 
             failed = true;
@@ -1105,7 +1140,7 @@ static TypeId resolve_array_literal(Resolver *r, AstNode *node, TypeId expected_
             return TYPE_ID_NONE;
         }
 
-        if (!types_are_assignable(r->type_table, &r->builtin_types, element_type_id, type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, element_type_id, type_id)) {
             resolver_mismatched_types(r, value_node, element_type_id, type_id);
             return TYPE_ID_NONE;
         }
@@ -1114,7 +1149,7 @@ static TypeId resolve_array_literal(Resolver *r, AstNode *node, TypeId expected_
     TypeId array_type_id = type_table_intern_array(r->type_table, element_type_id, count);
 
     if (expected_type != TYPE_ID_NONE) {
-        if (!types_are_assignable(r->type_table, &r->builtin_types, expected_type, array_type_id)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, expected_type, array_type_id)) {
             resolver_mismatched_types(r, node, expected_type, array_type_id);
             return TYPE_ID_NONE;
         }
@@ -1146,7 +1181,7 @@ static TypeId resolve_binary_op_assign(Resolver *r, AstNode *lhs, AstNode *rhs, 
 
     if (type_is_kind(r->type_table, lhs_type, TYPE_POINTER)) {
         if (op == TOK_EQ) {
-            if (!types_are_assignable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+            if (!types_are_assignable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
                 resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
                 return TYPE_ID_NONE;
             }
@@ -1207,13 +1242,13 @@ static TypeId resolve_binary_op_assign(Resolver *r, AstNode *lhs, AstNode *rhs, 
             return TYPE_ID_NONE;
         }
 
-        if (!types_are_assignable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+        if (!types_are_assignable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
             resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
             return TYPE_ID_NONE;
         }
     }
 
-    TypeConversion conversion = types_implicit_conversion(r->type_table, &r->builtin_types, rhs_type, lhs_type);
+    TypeConversion conversion = types_implicit_conversion(r->type_table, r->builtin_types, rhs_type, lhs_type);
 
     rhs->resolved_type_conversion = conversion;
 
@@ -1256,7 +1291,7 @@ static TypeId resolve_binary_op_additive(Resolver *r, AstNode *lhs, AstNode *rhs
 
             if (rhs_is_ptr) {
                 // TODO: maybe add a check here for the same pointer types? My pointers work as integers tho
-                return r->builtin_types.type_isize;
+                return r->builtin_types->type_isize;
             }
 
             diagnostic_add_token_span(
@@ -1320,7 +1355,7 @@ static TypeId resolve_binary_op_additive(Resolver *r, AstNode *lhs, AstNode *rhs
         return TYPE_ID_NONE;
     }
 
-    if (!types_are_arithmeticable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+    if (!types_are_arithmeticable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
         resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
         return TYPE_ID_NONE;
     }
@@ -1361,7 +1396,7 @@ static TypeId resolve_binary_op_multiplicative(Resolver *r, AstNode *lhs, AstNod
         return TYPE_ID_NONE;
     }
 
-    if (!types_are_arithmeticable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+    if (!types_are_arithmeticable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
         resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
         return TYPE_ID_NONE;
     }
@@ -1376,17 +1411,17 @@ static TypeId resolve_binary_op_bitwise(Resolver *r, AstNode *lhs, AstNode *rhs)
     assert(lhs_type != TYPE_ID_NONE);
     assert(rhs_type != TYPE_ID_NONE);
 
-    if (!type_is_int(r->builtin_types, lhs_type) && lhs_type != r->builtin_types.type_bool) {
+    if (!type_is_int(r->builtin_types, lhs_type) && lhs_type != r->builtin_types->type_bool) {
         resolver_expected_int(r, lhs, lhs_type);
         return TYPE_ID_NONE;
     }
 
-    if (!type_is_int(r->builtin_types, rhs_type) && rhs_type != r->builtin_types.type_bool) {
+    if (!type_is_int(r->builtin_types, rhs_type) && rhs_type != r->builtin_types->type_bool) {
         resolver_expected_int(r, rhs, rhs_type);
         return TYPE_ID_NONE;
     }
 
-    if (!types_are_arithmeticable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+    if (!types_are_arithmeticable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
         resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
         return TYPE_ID_NONE;
     }
@@ -1413,7 +1448,7 @@ static TypeId resolve_binary_op_shift(Resolver *r, AstNode *lhs, AstNode *rhs) {
         return TYPE_ID_NONE;
     }
 
-    if (!types_are_arithmeticable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+    if (!types_are_arithmeticable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
         resolver_mismatched_types(r, rhs, lhs_type, rhs_type);
         return TYPE_ID_NONE;
     }
@@ -1453,12 +1488,12 @@ static TypeId resolve_binary_op_comparison(Resolver *r, AstNode *lhs, AstNode *r
         return TYPE_ID_NONE;
     }
 
-    if (!types_are_comparable(r->type_table, &r->builtin_types, lhs_type, rhs_type)) {
+    if (!types_are_comparable(r->type_table, r->builtin_types, lhs_type, rhs_type)) {
         resolver_cannot_compare_types(r, rhs, lhs_type, rhs_type);
         return TYPE_ID_NONE;
     }
 
-    if (lhs_type == r->builtin_types.type_bool) {
+    if (lhs_type == r->builtin_types->type_bool) {
         if (op != TOK_BANG_EQ && op != TOK_EQ_EQ) {
             Token *token = &r->file->tokens.items[lhs->tokens.end + 1];
 
@@ -1485,7 +1520,7 @@ static TypeId resolve_binary_op_comparison(Resolver *r, AstNode *lhs, AstNode *r
         }
     }
 
-    return r->builtin_types.type_bool;
+    return r->builtin_types->type_bool;
 }
 
 static TypeId resolve_binary_op_logical(Resolver *r, AstNode *lhs, AstNode *rhs) {
@@ -1495,7 +1530,7 @@ static TypeId resolve_binary_op_logical(Resolver *r, AstNode *lhs, AstNode *rhs)
     assert(lhs_type != TYPE_ID_NONE);
     assert(rhs_type != TYPE_ID_NONE);
 
-    TypeId bool_type_id = r->builtin_types.type_bool;
+    TypeId bool_type_id = r->builtin_types->type_bool;
 
     if (lhs_type != bool_type_id) {
         resolver_mismatched_types(r, lhs, bool_type_id, lhs_type);

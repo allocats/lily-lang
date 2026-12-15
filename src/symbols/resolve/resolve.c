@@ -99,7 +99,7 @@ bool resolve_symbols(Workspace *ws) {
         .symbol_table      = &ws->global_symbol_table,
         .type_table        = &ws->type_table,
         .ws                = ws,
-        .builtin_types     = ws->builtin_types,
+        .builtin_types     = &ws->builtin_types,
         .interner          = &ws->global_string_interner
     };
 
@@ -233,7 +233,7 @@ static bool resolve_symbol_body(Workspace *ws, SymbolId id) {
 
     Resolver r = {
         .ast               = &file->ast,
-        .builtin_types     = ws->builtin_types,
+        .builtin_types     = &ws->builtin_types,
         .current_symbol_id = id,
         .file              = file,
         .interner          = &ws->global_string_interner,
@@ -321,7 +321,7 @@ static bool resolve_enum(Resolver *r, SymbolId id) {
 
     AstNodeId type_expr_id = node->as.enum_decl.type_expr;
 
-    TypeId underlying_type = r->builtin_types.type_i32;
+    TypeId underlying_type = r->builtin_types->type_i32;
 
     if (type_expr_id != AST_NODE_ID_NONE) {
         AstNode *type_expr_node = &r->file->ast.nodes[type_expr_id];
@@ -399,7 +399,7 @@ static bool resolve_enum(Resolver *r, SymbolId id) {
                 continue;
             }
 
-            if (!types_are_assignable(r->type_table, &r->builtin_types, underlying_type, type_id)) {
+            if (!types_are_assignable(r->type_table, r->builtin_types, underlying_type, type_id)) {
                 resolver_mismatched_types(r, variant_value_node, underlying_type, type_id);
                 result = false;
                 continue;
@@ -1015,7 +1015,7 @@ static bool resolve_function(Resolver *r, SymbolId id) {
          * Rule 2
          *
          */
-        if (symbol->as.function_symbol.return_type_id != r->builtin_types.type_void) {
+        if (symbol->as.function_symbol.return_type_id != r->builtin_types->type_void) {
             const AstNode *node = &r->file->ast.nodes[symbol->ast_node_id];
 
             AstNode return_expr = r->file->ast.nodes[node->as.func_decl.return_type_expr];
@@ -1159,7 +1159,7 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
                 result = false;
             }
 
-            if (!types_are_assignable(r->type_table, &r->builtin_types, type_id, init_expr_type_id)) {
+            if (!types_are_assignable(r->type_table, r->builtin_types, type_id, init_expr_type_id)) {
                 result = false;
 
                 resolver_mismatched_types(r, init_expr_node, type_id, init_expr_type_id);
@@ -1178,7 +1178,7 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
         node->resolved_type_id = init_expr_type_id;
     }
 
-    if (node->resolved_type_id == r->builtin_types.type_void) {
+    if (node->resolved_type_id == r->builtin_types->type_void) {
         str8 msg = DIAGNOSTIC_ALLOC_MSG((&driver.global_diagnostic_engine));
 
         str8 name_str = r->ws->global_string_interner.entries[node->as.variable_decl.name].str;
@@ -1477,7 +1477,7 @@ TypeId resolve_block(Resolver *r, AstNodeId id, TypeId expected_type) {
     if (!result) {
         return TYPE_ID_NONE;
     } else {
-        return block_type_id != AST_NODE_ID_NONE ? block_type_id : r->builtin_types.type_void;
+        return block_type_id != AST_NODE_ID_NONE ? block_type_id : r->builtin_types->type_void;
     }
 }
 

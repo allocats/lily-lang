@@ -61,6 +61,7 @@
                                          \
     X(AST_IDENTIFIER)                    \
     X(AST_LITERAL)                       \
+    X(AST_CAST)                          \
     X(AST_UNARY_OP)                      \
     X(AST_BINARY_OP)                     \
     X(AST_FUNCTION_CALL)                 \
@@ -336,6 +337,11 @@ typedef struct {
     TokenKind op;
     AstNodeId operand;
 } AstUnaryOp;
+
+typedef struct {
+    AstNodeId type;
+    AstNodeId expr;
+} AstCast;
 
 typedef struct {
     AstNodeId identifier;

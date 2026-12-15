@@ -7,14 +7,14 @@
 #include "types/table/types.h"
 #include "workspace/types.h"
 
-bool type_int_can_fit_value(BuiltinTypeIds builtins, TypeId id, i64 value);
+bool type_int_can_fit_value(BuiltinTypeIds *builtins, TypeId id, i64 value);
 
-bool type_is_kind(const TypeTable *table, TypeId id, TypeKind kind);
-bool type_is_int(BuiltinTypeIds builtins, TypeId id);
-bool type_is_signed_int(BuiltinTypeIds builtins, TypeId id);
-bool type_is_unsigned_int(BuiltinTypeIds builtins, TypeId id);
-bool type_is_float(BuiltinTypeIds builtins, TypeId id);
-bool type_is_numeric(BuiltinTypeIds builtins, TypeId id);
+bool type_is_kind(TypeTable *table, TypeId id, TypeKind kind);
+bool type_is_int(BuiltinTypeIds *builtins, TypeId id);
+bool type_is_signed_int(BuiltinTypeIds *builtins, TypeId id);
+bool type_is_unsigned_int(BuiltinTypeIds *builtins, TypeId id);
+bool type_is_float(BuiltinTypeIds *builtins, TypeId id);
+bool type_is_numeric(BuiltinTypeIds *builtins, TypeId id);
 
 bool type_is_structure(TypeTable *table, TypeId id);
 
