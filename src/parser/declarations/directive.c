@@ -28,7 +28,7 @@ AstNodeId parse_directive_declaration(Parser *p, AstNodeId id, StringId name) {
             DIAG_ERROR,
             directive_node->tokens,
             "only import and execute directives can be assigned",
-            "expected `#import` or `#executed` for assigned directive"
+            "expected `#import` or `#execute` for assigned directive"
         );
 
         return parser_error(p, id, RECOVERY_NONE);

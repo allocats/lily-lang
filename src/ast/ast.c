@@ -12,8 +12,11 @@
 static constexpr u32 init_cap = 64;
 
 /*
+ *  ==============================
+ * 
+ *          AST Memory
  *
- * creation and deletion
+ *  ==============================
  *
  */
 
@@ -43,8 +46,11 @@ inline void ast_destroy(Ast *ast) {
 }
 
 /*
+ *  ==============================
+ * 
+ *             AstNodes
  *
- * grow AST nodes array if need be and return the AstNodeId
+ *  ==============================
  *
  */
 
@@ -72,8 +78,11 @@ inline AstNode *ast_get_node(Ast *ast, AstNodeId id) {
 }
 
 /*
+ *  =====================================
+ * 
+ *          AstNodeIdList Helpers
  *
- * AST ID list helpers
+ *  =====================================
  *
  */
 

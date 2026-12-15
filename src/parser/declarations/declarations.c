@@ -39,22 +39,14 @@ AstNodeId parse_top_level_declaration(Parser *p, AstNodeId id) {
     default: {
         AstNode *node = parser_get_node(p, id);
 
-        node->kind = AST_VARIABLE_DECL;
+        node->kind  =  AST_VARIABLE_DECL;
+        node->flags |= AST_FLAG_CONSTANT;
 
-        /*
-         *
-         * initiate the node's values, no unitialised bs please
-         *
-         */
-        node->as.variable_decl.name                     = LOCAL_STRING_ID_NONE;
+        node->as.variable_decl.name                     = name_id;
         node->as.variable_decl.type_expr                = AST_NODE_ID_NONE;
         node->as.variable_decl.init_expr                = AST_NODE_ID_NONE;
         node->as.variable_decl.alignment_directive      = AST_NODE_ID_NONE;
         node->as.variable_decl.name_converted_to_global = false;
-
-        node->as.variable_decl.name = name_id;
-
-        node->flags |= AST_FLAG_CONSTANT;
 
         AstNodeId initializer_id = parse_expression(p);
 
@@ -89,18 +81,6 @@ AstNodeId parse_top_level_declaration(Parser *p, AstNodeId id) {
         p->file->ast.total_declaration_count += 1;
 
         return id;
-
-        // diagnostic_add_token(
-        //     thread_context.diagnostic_engine,
-        //     p->file,
-        //     DIAG_ERROR,
-        //     &token,
-        //     DIAG_LOC_WHOLE_TOK,
-        //     "unexpected token",
-        //     "expected (fn | enum | struct | union | identifier)"
-        // );
-        //
-        // return parser_error(p, id, RECOVERY_DECLARATION);
     } break;
     }
 }
