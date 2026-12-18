@@ -12,7 +12,6 @@
 #include "tokens/kinds.h"
 #include "tokens/tokens.h"
 #include "tokens/types.h"
-#include <stdio.h>
 
 extern thread_local ThreadContext thread_context;
 

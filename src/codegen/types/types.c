@@ -166,6 +166,9 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
     case TYPE_POINTER:
         return ctx->type_map[id] = LLVMPointerType(type_to_llvm_type(type->as.pointer_type.pointee_id), 0);
 
+    case TYPE_ENUM:
+        return ctx->type_map[id] = type_to_llvm_type(type->as.enum_type.underlying_type_id);
+
     case TYPE_STRUCT:
         return ctx->type_map[id] = struct_type_to_llvm_type(id);
 
@@ -176,7 +179,7 @@ LLVMTypeRef type_to_llvm_type(TypeId id) {
         return ctx->type_map[id] = slice_type_to_llvm_type();
 
     default:
-        UNREACHABLE("Invalid type");
+        UNREACHABLE("Invalid type %s", TYPE_KIND_STRINGS[type->kind]);
     }
 }
 
