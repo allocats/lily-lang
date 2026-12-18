@@ -37,7 +37,7 @@ static thread_local char relative_scratch[PATH_MAX] = {0};
  * this MUST be updated as new directives are added
  *
  */
-static constexpr u32 directive_count          = 12;
+static constexpr u32 directive_count          = 11;
 static AstKind directive_lut[directive_count] = {0};
 
 /*
@@ -51,7 +51,6 @@ static AstNodeId parse_include_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_execute_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_align_directive(Parser *p, AstNodeId id);
 static AstNodeId parse_compiler_attribute_directive(Parser *p, AstNodeId id);
-static AstNodeId parse_compiler_scope_directive(Parser *p, AstNodeId id);
 
 /*
  *
@@ -60,12 +59,11 @@ static AstNodeId parse_compiler_scope_directive(Parser *p, AstNodeId id);
  */
 
 void init_directive_lut(LocalStringInterner *string_interner) {
-    assert(local_string_get_id(local_string_intern_cstr(string_interner, "compiler_scope")) == 0);
+    assert(local_string_get_id(local_string_intern_cstr(string_interner, "import")) == 0);
     assert(local_string_get_id(local_string_intern_cstr(string_interner, "workspace_no_output")) < directive_count);
 
 #define intern(string) local_string_get_id(local_string_intern_cstr(string_interner, string))
 
-    directive_lut[intern("compiler_scope")]      = AST_COMPILER_SCOPE_DIRECTIVE;
     directive_lut[intern("import")]              = AST_IMPORT_DIRECTIVE;
     directive_lut[intern("include")]             = AST_INCLUDE_DIRECTIVE;
     directive_lut[intern("execute")]             = AST_EXECUTE_DIRECTIVE;
@@ -154,9 +152,6 @@ AstNodeId parse_directive(Parser *p) {
 
     case AST_ALIGN_DIRECTIVE:
         return parse_align_directive(p, id);
-
-    case AST_COMPILER_SCOPE_DIRECTIVE:
-        return parse_compiler_scope_directive(p, id);
 
     case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE:
         return parse_compiler_attribute_directive(p, id);
@@ -481,30 +476,6 @@ static AstNodeId parse_compiler_attribute_directive(Parser *p, AstNodeId id) {
     parser_advance(p); // advance past `;`
 
     node->tokens.end = p->cursor;
-
-    return id;
-}
-
-static AstNodeId parse_compiler_scope_directive(Parser *p, AstNodeId id) {
-    id = parse_compiler_attribute_directive(p, id);
-
-    if (strncmp(p->file->path.ptr, driver.lily_compiler_module_path, p->file->path.len) != 0) {
-        AstNode *node = parser_get_node(p, id);
-
-        diagnostic_add_token_span(
-            thread_context.diagnostic_engine,
-            p->file,
-            DIAG_ERROR,
-            node->tokens,
-            "cannot use '#compiler_scope' outside of lily/module.lily",
-            "remove this or implement this in the core compiler module 'lily/*'"
-        );
-
-        return parser_error(p, id, RECOVERY_NONE);
-    }
-
-    p->file->scope_id = COMPILER_SCOPE_ID;
-    p->workspace->compiler_module_file = p->file;
 
     return id;
 }

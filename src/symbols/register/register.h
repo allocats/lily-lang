@@ -6,7 +6,6 @@
 #include "workspace/types.h"
 
 void symbols_register_top_level(Workspace *ws, File *file);
-void symbols_register_compiler_file(Workspace *ws);
 
 ScopeId scope_enter(Registrar *r);
 ScopeId scope_exit(Registrar *r);

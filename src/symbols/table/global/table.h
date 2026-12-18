@@ -3,7 +3,6 @@
 
 #include "string_interner/global/types.h"
 #include "symbols/table/global/types.h"
-#include "workspace/types.h"
 
 /*
  *
@@ -14,8 +13,6 @@
 void global_symbol_table_init(GlobalSymbolTable *table);
 void global_symbol_table_destroy(GlobalSymbolTable *table);
 void global_symbol_table_register_builtins(GlobalSymbolTable *table, GlobalStringInterner *interner);
-
-void global_symbol_table_check_compiler_scope(Workspace *ws);
 
 SymbolId global_symbol_table_create_symbol(GlobalSymbolTable *table);
 ScopeId global_symbol_table_create_scope(GlobalSymbolTable *table);

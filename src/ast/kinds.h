@@ -17,7 +17,6 @@
     X(AST_ERROR)                            \
     X(AST_NO_OP)                            \
                                             \
-    X(AST_COMPILER_SCOPE_DIRECTIVE)         \
     X(AST_ALIGN_DIRECTIVE)                  \
     X(AST_EXECUTE_DIRECTIVE)                \
     X(AST_IMPORT_DIRECTIVE)                 \

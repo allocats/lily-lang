@@ -77,30 +77,6 @@ void symbols_register_top_level(Workspace *ws, File *file) {
     scope_exit(&r);
 }
 
-void symbols_register_compiler_file(Workspace *ws) {
-    LocalSymbolTable *table = &driver.local_symbol_tables[0];
-
-    File *file = ws->compiler_module_file; 
-
-    Registrar r = {
-        .file     = file,
-        .ast      = &file->ast,
-        .scope_id = local_scope_create_id(table->id, COMPILER_SCOPE_ID),
-        .table    = table,
-        .ws       = ws,
-    };
-
-    for (u32 i = 0; i < r.ast->count; i += 1) {
-        AstNode *node = &r.ast->nodes[i];
-
-        if (node->flags & AST_FLAG_TOP_DECL) {
-            register_symbol(&r, node);
-        }
-    }
-
-    file->scope_id = r.scope_id;
-}
-
 /*
  *
  * Symbol regster dispatcher
@@ -133,7 +109,6 @@ static void register_symbol(Registrar *r, AstNode *node) {
         register_import(r, node);
     } break;
 
-    case AST_COMPILER_SCOPE_DIRECTIVE:
     case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE:
     case AST_EXECUTE_DIRECTIVE:
     case AST_INCLUDE_DIRECTIVE:

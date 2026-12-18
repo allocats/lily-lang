@@ -1,6 +1,5 @@
 #include "symbols/table/global/table.h"
 #include "driver/types.h"
-#include "diagnostics/diagnostics.h"
 #include "ids.h"
 #include "string_interner/global/interner.h"
 #include "symbols/symbol/types.h"
@@ -13,7 +12,6 @@
 
 #include <assert.h>
 #include <pthread.h>
-#include <stdio.h>
 
 extern Driver driver;
 
@@ -68,10 +66,10 @@ void global_symbol_table_init(GlobalSymbolTable *table) {
     for (u8 i = 0; i < driver.local_symbol_table_count; i += 1) {
         LocalSymbolTable *local_table = &driver.local_symbol_tables[i];
 
-        for (ScopeId n = 0; n < local_table->scope_count; n += 1) {
+        for (ScopeId n = 1; n < local_table->scope_count; n += 1) {
             Scope *l_scope = &local_table->scopes[n];
 
-            ScopeId g_scope_id = (n == 0) ? COMPILER_SCOPE_ID : global_symbol_table_create_scope(table);
+            ScopeId g_scope_id = global_symbol_table_create_scope(table);
 
             for (u32 j = 0; j < l_scope->capacity; j += 1) {
                 if (local_symbol_get_id(l_scope->entries[j]) == LOCAL_SYMBOL_ID_NONE) {
@@ -79,10 +77,6 @@ void global_symbol_table_init(GlobalSymbolTable *table) {
                 }
 
                 Symbol *symbol = &local_table->symbols[local_symbol_get_id(l_scope->entries[j])];
-
-                if (n == 0 && symbol->file_id == FILE_ID_NONE) {
-                    continue;
-                }
 
                 global_scope_intern_from_local_symbol(table, g_scope_id, symbol);
             }
@@ -112,97 +106,6 @@ void global_symbol_table_destroy(GlobalSymbolTable *table) {
     }
 
     lily_free(remapper.scope_ids);
-}
-
-void global_symbol_table_check_compiler_scope(Workspace *ws) {
-    GlobalSymbolTable *table = &ws->global_symbol_table;
-    DiagnosticEngine *engine = &driver.global_diagnostic_engine;
-
-    for (u32 i = 0; i < ws->file_interner.count; i += 1) {
-        File *file = ws->file_interner.entries[i];
-
-        if (file->scope_id == COMPILER_SCOPE_ID) {
-            continue;
-        }
-
-        Scope *scope = &table->scopes[file->scope_id];
-
-        for (u32 j = 0; j < scope->capacity; j += 1) {
-            SymbolId id = scope->entries[j];
-
-            if (id == GLOBAL_SYMBOL_ID_NONE) {
-                continue;
-            }
-
-            StringId name_id     = scope->buckets[j].string_id;
-            SymbolId compiler_id = global_scope_lookup(table, COMPILER_SCOPE_ID, name_id);
-
-            if (compiler_id == GLOBAL_SYMBOL_ID_NONE) {
-                continue;
-            }
-
-            Symbol *symbol          = &table->symbols[id];
-            Symbol *compiler_symbol = &table->symbols[compiler_id];
-
-            str8 name_str = ws->global_string_interner.entries[name_id].str;
-
-            File *decl_file = ws->file_interner.entries[symbol->file_id];
-            AstNode *node   = &decl_file->ast.nodes[symbol->ast_node_id];
-
-            str8 msg  = DIAGNOSTIC_ALLOC_MSG(engine);
-            str8 help = DIAGNOSTIC_ALLOC_MSG(engine);
-
-            snprintf(msg.ptr, msg.len, "'%.*s' is redefined", STR8_FMT(name_str));
-
-            bool has_source = compiler_symbol->file_id != FILE_ID_NONE && 
-                              compiler_symbol->ast_node_id != AST_NODE_ID_NONE;
-
-            if (has_source) {
-                snprintf(
-                    help.ptr,
-                    help.len,
-                    "'%.*s' is redefined here",
-                    STR8_FMT(name_str)
-                );
-            } else {
-                snprintf(
-                    help.ptr,
-                    help.len,
-                    "'%.*s' is a compiler builtin and cannot be redefined",
-                    STR8_FMT(name_str)
-                );
-            }
-
-            diagnostic_add_token_span(
-                engine,
-                decl_file,
-                DIAG_ERROR,
-                node->tokens,
-                msg.ptr,
-                help.ptr
-            );
-
-            if (has_source) {
-                File *original_file    = ws->file_interner.entries[compiler_symbol->file_id];
-                AstNode *original_node = &original_file->ast.nodes[compiler_symbol->ast_node_id];
-
-                str8 original_msg  = DIAGNOSTIC_ALLOC_MSG(engine);
-                str8 original_help = DIAGNOSTIC_ALLOC_MSG(engine);
-
-                snprintf(original_msg.ptr, original_msg.len, "'%.*s' is defined here", STR8_FMT(name_str));
-                snprintf(original_help.ptr, original_help.len, "'%.*s' is defined here", STR8_FMT(name_str));
-
-                diagnostic_add_token_span(
-                    engine,
-                    original_file,
-                    DIAG_NOTE,
-                    original_node->tokens,
-                    original_msg.ptr,
-                    original_help.ptr
-                );
-            }
-        }
-    }
 }
 
 ScopeId global_scope_from_local_scope(ScopeId id) {
