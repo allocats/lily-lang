@@ -457,6 +457,11 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
     TypeId struct_type_id = type_table_intern_nominal(r->type_table, TYPE_STRUCT, id);
     assert(struct_type_id != TYPE_ID_NONE);
 
+    if (symbol->name_id == global_string_lookup_cstr(r->interner, "TypeInfo")) {
+        printf("set that boy\n");
+        r->builtin_types->type_type_info = struct_type_id;
+    }
+
     Type *struct_type = &r->type_table->entries[struct_type_id];
 
     symbol->as.struct_symbol.resolved_type_id = struct_type_id;

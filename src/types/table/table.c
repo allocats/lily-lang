@@ -475,3 +475,12 @@ static void resize_structural_buckets(TypeTable *table) {
     table->structural_capacity                = new_capacity;
     table->structural_resize_threshold_as_u32 = (u32)(new_capacity * load_factor);
 }
+
+inline TypeId type_get_id(TypeTable *table, Type *type) {
+    i64 id = type - table->entries;
+
+    assert(id >= 0);
+    assert(id < table->entry_count);
+
+    return (TypeId)(id);
+}

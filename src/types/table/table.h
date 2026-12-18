@@ -34,4 +34,6 @@ TypeId type_table_lookup_pointer(TypeTable *table, TypeId pointee_type_id);
 TypeId type_table_lookup_slice(TypeTable *table, TypeId element_type_id);
 TypeId type_table_lookup_array(TypeTable *table, TypeId element_type_id, u64 size);
 
+TypeId type_get_id(TypeTable *table, Type *type);
+
 #endif // !LILY_TYPES_TABLE_H

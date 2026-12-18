@@ -30,6 +30,7 @@
 static char standard_library_path[PATH_MAX] = {0};
 static char libc_library_path[PATH_MAX]     = {0};
 static char lily_library_path[PATH_MAX]     = {0};
+static char lily_module_path[PATH_MAX]      = {0};
 
 /*
  *
@@ -75,6 +76,10 @@ void driver_init(Driver *driver, const char *home) {
     snprintf(lily_library_path, sizeof(lily_library_path), "%s/%s", home, LILYLIB_DIR);
 
     driver->lily_library_directory = lily_library_path;
+
+    snprintf(lily_module_path, sizeof(lily_module_path), "%s/%s/module.lily", home, LILYLIB_DIR);
+
+    driver->lily_compiler_module_path = lily_module_path;
 
     standard_library_list_init(driver);
 
@@ -228,9 +233,9 @@ static void standard_library_list_init(Driver *driver) {
     list->count    = 0;
     list->capacity = init_capacity;
 
+    load_library(driver, list, driver->lily_library_directory, "lily");
     load_library(driver, list, driver->libc_library_directory, "libc");
     load_library(driver, list, driver->standard_library_directory,  "std");
-    load_library(driver, list, driver->lily_library_directory, "lily");
 }
 
 static void load_library(Driver *driver, StandardLibraryList *list, const char *lib_path, const char *lib) {

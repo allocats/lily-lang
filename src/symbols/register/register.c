@@ -3,18 +3,22 @@
 #include "ast/types.h"
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/types.h"
+#include "driver/types.h"
 #include "ids.h"
 #include "resolver_stack/types.h"
 #include "string_interner/global/interner.h"
 #include "symbols/register/types.h"
 #include "symbols/symbol/kinds.h"
 #include "symbols/table/local/table.h"
+#include "symbols/table/local/types.h"
 #include "threadpool/types.h"
 #include "utils/macros.h"
+#include "workspace/types.h"
 
 #include <assert.h>
 #include <stdio.h>
 
+extern Driver driver;
 extern thread_local ThreadContext thread_context;
 
 static void register_symbol(Registrar *r, AstNode *node);
@@ -48,10 +52,6 @@ inline ScopeId scope_exit(Registrar *r) {
  */
 
 void symbols_register_top_level(Workspace *ws, File *file) {
-    if (file->scope_id != GLOBAL_SCOPE_ID_NONE) {
-        return;
-    }
-
     const ScopeId local_compiler_scope_id = local_scope_create_id(thread_context.symbol_table->id, COMPILER_SCOPE_ID);
 
     Registrar r = {
@@ -75,6 +75,30 @@ void symbols_register_top_level(Workspace *ws, File *file) {
     file->scope_id = r.scope_id;
 
     scope_exit(&r);
+}
+
+void symbols_register_compiler_file(Workspace *ws) {
+    LocalSymbolTable *table = &driver.local_symbol_tables[0];
+
+    File *file = ws->compiler_module_file; 
+
+    Registrar r = {
+        .file     = file,
+        .ast      = &file->ast,
+        .scope_id = local_scope_create_id(table->id, COMPILER_SCOPE_ID),
+        .table    = table,
+        .ws       = ws,
+    };
+
+    for (u32 i = 0; i < r.ast->count; i += 1) {
+        AstNode *node = &r.ast->nodes[i];
+
+        if (node->flags & AST_FLAG_TOP_DECL) {
+            register_symbol(&r, node);
+        }
+    }
+
+    file->scope_id = r.scope_id;
 }
 
 /*
@@ -109,6 +133,7 @@ static void register_symbol(Registrar *r, AstNode *node) {
         register_import(r, node);
     } break;
 
+    case AST_COMPILER_SCOPE_DIRECTIVE:
     case AST_WORKSPACE_NO_OUTPUT_DIRECTIVE:
     case AST_EXECUTE_DIRECTIVE:
     case AST_INCLUDE_DIRECTIVE:
@@ -117,10 +142,7 @@ static void register_symbol(Registrar *r, AstNode *node) {
         return;
 
     default:
-        UNREACHABLE(
-            "Found an invalid node during top level symbol registration [%s]",
-            AST_KIND_STRINGS[node->kind]
-        );
+        UNREACHABLE("Invalid node during local top level symbol registration [%s]", AST_KIND_STRINGS[node->kind]);
     }
 }
 

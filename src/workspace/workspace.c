@@ -223,6 +223,9 @@ void compile_workspace(Workspace *ws) {
         file->scope_id = global_scope_from_local_scope(file->scope_id);
     }
 
+    // checks for redefinitions of compiler bulitins
+    global_symbol_table_check_compiler_scope(ws);
+
     /*
      *
      * first pass
@@ -330,8 +333,14 @@ void workspace_dispatch_lex_and_parse_file(void *arg) {
 static void register_top_level_symbols_for_workspace(Workspace *ws) {
     u32 file_count = ws->file_interner.count;
 
+    symbols_register_compiler_file(ws);
+
     for (u32 i = 0; i < file_count; i += 1) {
         File *file = ws->file_interner.entries[i];
+
+        if (file == ws->compiler_module_file) {
+            continue;
+        }
 
         DispatchArgFile *arg = arena_alloc(&driver.scratch_arena, sizeof(DispatchArgFile));
 

@@ -187,7 +187,7 @@ typedef struct {
     Timer backend_timer;
     Timer linker_timer;
 
-    // u32 total_lines_of_code;
+    File *compiler_module_file;
 } Workspace;
 
 #endif // !LILY_WORKSPACE_TYPES_H

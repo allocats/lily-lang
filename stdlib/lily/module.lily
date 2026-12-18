@@ -1,3 +1,5 @@
+#compiler_scope;
+
 TypeInfoKind :: enum {
     TypeInfoKindInteger;
     TypeInfoKindFloating;
@@ -9,12 +11,12 @@ TypeInfoKind :: enum {
 }
 
 TypeInfo :: struct { 
-    name: string;
-    size: u32;
+    name:      string;
+    size:      u32;
     alignment: u32;
 
-    kind: TypeInfoKind;
-    variant: TypeInfoVariants;
+    kind:      TypeInfoKind;
+    variant:   TypeInfoVariants;
 }
 
 TypeInfoVariants :: union {
@@ -30,6 +32,6 @@ TypeInfoInteger  :: struct { signed: bool; }
 TypeInfoFloating :: struct {}
 TypeInfoBool     :: struct {}
 
-TypeInfoPointer  :: struct { pointee: *TypeInfo; }
-TypeInfoArray    :: struct { element: *TypeInfo; }
-TypeInfoSlice    :: struct { element: *TypeInfo; }
+TypeInfoPointer  :: struct { pointee_type_id: u32; }
+TypeInfoArray    :: struct { element_type_id: u32; }
+TypeInfoSlice    :: struct { element_type_id: u32; }

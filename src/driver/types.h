@@ -45,6 +45,8 @@ typedef struct {
     const char *libc_library_directory;
     const char *lily_library_directory;
 
+    const char *lily_compiler_module_path; // essentially a prelude module
+
     StandardLibraryList standard_library_path_list;
 
     Arena workspace_arena;

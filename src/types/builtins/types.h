@@ -67,10 +67,9 @@ typedef struct {
     BUILTIN_TYPES(X)
 #undef X
 
+    TypeId type_type_info;
     TypeId type_string;
 } BuiltinTypeIds;
-
-static_assert(72 == sizeof(BuiltinTypeIds));
 
 /*
  *

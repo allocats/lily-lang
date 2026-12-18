@@ -65,6 +65,7 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
      *
      */
 
+    local_string_intern_cstr(interner, "compiler_scope");
     local_string_intern_cstr(interner, "import");
     local_string_intern_cstr(interner, "include");
     local_string_intern_cstr(interner, "execute");

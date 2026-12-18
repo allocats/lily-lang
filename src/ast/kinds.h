@@ -13,72 +13,73 @@
  *
 */
 
-#define AST(X)                           \
-    X(AST_ERROR)                         \
-    X(AST_NO_OP)                         \
-                                         \
-    X(AST_ALIGN_DIRECTIVE)               \
-    X(AST_EXECUTE_DIRECTIVE)             \
-    X(AST_IMPORT_DIRECTIVE)              \
-    X(AST_INCLUDE_DIRECTIVE)             \
-    X(AST_FOREIGN_DIRECTIVE)             \
-    X(AST_INTRINSIC_DIRECTIVE)           \
-    X(AST_INLINE_DIRECTIVE)              \
-    X(AST_NOINLINE_DIRECTIVE)            \
-    X(AST_MUST_USE_DIRECTIVE)            \
-    X(AST_PACKED_DIRECTIVE)              \
-    X(AST_WORKSPACE_NO_OUTPUT_DIRECTIVE) \
-                                         \
-    X(AST_IMPORT_DECL)                   \
-                                         \
-    X(AST_FUNCTION_DECL)                 \
-    X(AST_PARAMETER_DECL)                \
-                                         \
-    X(AST_STRUCT_DECL)                   \
-    X(AST_UNION_DECL)                    \
-    X(AST_FIELD_DECL)                    \
-                                         \
-    X(AST_ENUM_DECL)                     \
-    X(AST_VARIANT_DECL)                  \
-                                         \
-    X(AST_VARIABLE_DECL)                 \
-                                         \
-    X(AST_TYPE_ALIAS_DECL)               \
-                                         \
-    X(AST_BLOCK)                         \
-                                         \
-    X(AST_DEFER_STMT)                    \
-    X(AST_RETURN_STMT)                   \
-                                         \
-    X(AST_IF_STMT)                       \
-    X(AST_BRANCH)                        \
-                                         \
-    X(AST_FOR_LOOP)                      \
-    X(AST_WHILE_LOOP)                    \
-                                         \
-    X(AST_CONTINUE_STMT)                 \
-    X(AST_BREAK_STMT)                    \
-                                         \
-    X(AST_IDENTIFIER)                    \
-    X(AST_LITERAL)                       \
-    X(AST_CAST)                          \
-    X(AST_UNARY_OP)                      \
-    X(AST_BINARY_OP)                     \
-    X(AST_FUNCTION_CALL)                 \
-    X(AST_INDEX)                         \
-    X(AST_SLICE)                         \
-    X(AST_MEMBER_ACCESS)                 \
-    X(AST_STRUCT_LITERAL)                \
-    X(AST_STRUCT_FIELD_INIT)             \
-    X(AST_ARRAY_LITERAL)                 \
-                                         \
-    X(AST_TYPE_BASE)                     \
-    X(AST_TYPE_SLICE)                    \
-    X(AST_TYPE_ARRAY)                    \
-    X(AST_TYPE_POINTER)                  \
-    X(AST_TYPE_FUNCTION)                 \
-    X(AST_TYPE_VARIADIC)                 \
-                                         \
+#define AST(X)                              \
+    X(AST_ERROR)                            \
+    X(AST_NO_OP)                            \
+                                            \
+    X(AST_COMPILER_SCOPE_DIRECTIVE)         \
+    X(AST_ALIGN_DIRECTIVE)                  \
+    X(AST_EXECUTE_DIRECTIVE)                \
+    X(AST_IMPORT_DIRECTIVE)                 \
+    X(AST_INCLUDE_DIRECTIVE)                \
+    X(AST_FOREIGN_DIRECTIVE)                \
+    X(AST_INTRINSIC_DIRECTIVE)              \
+    X(AST_INLINE_DIRECTIVE)                 \
+    X(AST_NOINLINE_DIRECTIVE)               \
+    X(AST_MUST_USE_DIRECTIVE)               \
+    X(AST_PACKED_DIRECTIVE)                 \
+    X(AST_WORKSPACE_NO_OUTPUT_DIRECTIVE)    \
+                                            \
+    X(AST_IMPORT_DECL)                      \
+                                            \
+    X(AST_FUNCTION_DECL)                    \
+    X(AST_PARAMETER_DECL)                   \
+                                            \
+    X(AST_STRUCT_DECL)                      \
+    X(AST_UNION_DECL)                       \
+    X(AST_FIELD_DECL)                       \
+                                            \
+    X(AST_ENUM_DECL)                        \
+    X(AST_VARIANT_DECL)                     \
+                                            \
+    X(AST_VARIABLE_DECL)                    \
+                                            \
+    X(AST_TYPE_ALIAS_DECL)                  \
+                                            \
+    X(AST_BLOCK)                            \
+                                            \
+    X(AST_DEFER_STMT)                       \
+    X(AST_RETURN_STMT)                      \
+                                            \
+    X(AST_IF_STMT)                          \
+    X(AST_BRANCH)                           \
+                                            \
+    X(AST_FOR_LOOP)                         \
+    X(AST_WHILE_LOOP)                       \
+                                            \
+    X(AST_CONTINUE_STMT)                    \
+    X(AST_BREAK_STMT)                       \
+                                            \
+    X(AST_IDENTIFIER)                       \
+    X(AST_LITERAL)                          \
+    X(AST_CAST)                             \
+    X(AST_UNARY_OP)                         \
+    X(AST_BINARY_OP)                        \
+    X(AST_FUNCTION_CALL)                    \
+    X(AST_INDEX)                            \
+    X(AST_SLICE)                            \
+    X(AST_MEMBER_ACCESS)                    \
+    X(AST_STRUCT_LITERAL)                   \
+    X(AST_STRUCT_FIELD_INIT)                \
+    X(AST_ARRAY_LITERAL)                    \
+                                            \
+    X(AST_TYPE_BASE)                        \
+    X(AST_TYPE_SLICE)                       \
+    X(AST_TYPE_ARRAY)                       \
+    X(AST_TYPE_POINTER)                     \
+    X(AST_TYPE_FUNCTION)                    \
+    X(AST_TYPE_VARIADIC)                    \
+                                            \
     X(AST_KINDS_COUNT)
 
 typedef enum : u8 {
