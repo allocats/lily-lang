@@ -271,6 +271,8 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, AstNode *node) {
         if (value == null) {
             return false;
         }
+        
+        value = codegen_implicit_cast(ctx, expression_node, node->resolved_type_id, value);
 
         if (abi_size >= 128) {
             LLVMTypeRef i64_type = type_to_llvm_type(ctx->ws->builtin_types.type_i64);

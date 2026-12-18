@@ -13,6 +13,7 @@
 
 #include <assert.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
 
 extern thread_local ThreadContext thread_context;
@@ -1093,6 +1094,18 @@ static TokenKind classify_word(const char *start, u16 length) {
         }
         }
     } 
+
+    case 10: {
+        switch (start[0]) {
+        case 't': {
+            return (memcmp(start, "type_id_of", 10) == 0) ? TOK_KW_TYPE_ID_OF : TOK_IDENTIFIER;
+        }
+
+        default: {
+            return TOK_IDENTIFIER;
+        }
+        }
+    }
 
     default: {
         return TOK_IDENTIFIER;

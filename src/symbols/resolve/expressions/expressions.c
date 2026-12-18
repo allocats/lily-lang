@@ -459,6 +459,18 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
         return TYPE_ID_NONE;
     }
 
+    case TOK_KW_TYPE_ID_OF: {
+        node->kind                  = AST_LITERAL;
+        node->as.literal.kind       = LITERAL_INTEGER;
+        node->as.literal.as.integer = operand_type_id;
+
+        if (expected_type != TYPE_ID_NONE && type_is_int(r->builtin_types, expected_type)) {
+            return expected_type;
+        } else {
+            return i64_type;
+        }
+    }
+
     default:
         UNREACHABLE("Impossible unary op operator %s", TOKEN_KIND_STRINGS[node->as.unary_op.op]);
     }
@@ -1698,6 +1710,12 @@ static SymbolId resolve_symbol_from_identifier(Resolver *r, AstNode *node) {
         }
 
         return member_id;
+    }
+
+    case AST_INDEX: {
+        AstNode *identifier = &r->file->ast.nodes[node->as.index.identifier];
+
+        return resolve_symbol_from_identifier(r, identifier);
     }
 
     case AST_ERROR: {

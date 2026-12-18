@@ -12,6 +12,7 @@
 #include "tokens/kinds.h"
 #include "tokens/tokens.h"
 #include "tokens/types.h"
+#include <stdio.h>
 
 extern thread_local ThreadContext thread_context;
 
@@ -370,7 +371,7 @@ static AstNodeId parse_unary(Parser *p) {
 
         parser_advance(p); // advance past `operator`
 
-        if (kind == TOK_KW_SIZE_OF || kind == TOK_KW_ALIGN_OF || kind == TOK_KW_CAST) {
+        if (kind == TOK_KW_SIZE_OF || kind == TOK_KW_ALIGN_OF || kind == TOK_KW_CAST || kind == TOK_KW_TYPE_ID_OF) {
             AstNodeId id = parser_create_node(p);
 
             if (!parser_check(p, TOK_L_PAREN)) {
@@ -1157,6 +1158,7 @@ static bool is_unary_op(TokenKind kind) {
     case TOK_KW_TYPE_OF:
     case TOK_KW_SIZE_OF:
     case TOK_KW_ALIGN_OF:
+    case TOK_KW_TYPE_ID_OF:
         return true;
 
     default:

@@ -4,6 +4,7 @@
 #include "symbols/symbol/symbol.h"
 #include "types/builtins/types.h"
 #include "types/entries/kinds.h"
+#include "types/entries/types.h"
 #include "utils/types.h"
 #include "workspace/types.h"
 #include <assert.h>
@@ -108,6 +109,10 @@ bool types_are_assignable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
     }
 
     if (lhs == rhs) {
+        return true;
+    }
+
+    if (lhs == builtins->type_any) {
         return true;
     }
 
@@ -362,6 +367,10 @@ ScopeId type_get_scope_id(Workspace *ws, const Type *type) {
         return ws->builtin_scopes.slice_members;
 
     default: {
+        if (type->flags & TYPE_FLAG_ANY) {
+            return ws->builtin_scopes.any_members;
+        }
+
         SymbolId id = type->symbol_id;
 
         if (id == GLOBAL_SYMBOL_ID_NONE) {

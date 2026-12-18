@@ -80,9 +80,11 @@ void type_table_register_builtin_types(Workspace *ws) {
 void builtin_scopes_init(Workspace *ws) {
     ScopeId array_scope = global_symbol_table_create_scope(&ws->global_symbol_table);
     ScopeId slice_scope = global_symbol_table_create_scope(&ws->global_symbol_table);
+    ScopeId any_scope   = global_symbol_table_create_scope(&ws->global_symbol_table);
 
     ws->builtin_scopes.array_members = array_scope;
     ws->builtin_scopes.slice_members = slice_scope;
+    ws->builtin_scopes.any_members   = any_scope;
 
     // ===== Array members =====
 
@@ -95,6 +97,10 @@ void builtin_scopes_init(Workspace *ws) {
     add_builtin_member(ws, slice_scope, "pointer", BUILTIN_SLICE_POINTER, void_pointer_type_id);
     add_builtin_member(ws, slice_scope, "length", BUILTIN_SLICE_LENGTH, ws->builtin_types.type_usize);
 
+    // ===== Any members =====
+
+    add_builtin_member(ws, any_scope, "data", BUILTIN_ANY_DATA, void_pointer_type_id);
+    add_builtin_member(ws, any_scope, "type_id", BUILTIN_ANY_TYPE_ID, ws->builtin_types.type_u32);
 }
 
 static void add_builtin_member(Workspace *ws, ScopeId scope, char *name, BuiltinKind kind, TypeId type_id) {

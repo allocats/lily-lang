@@ -136,6 +136,37 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node) {
         return ctx->symbol_map[node->resolved_symbol_id];
     }
 
+    case AST_SLICE:
+    case AST_LITERAL:
+    case AST_STRUCT_LITERAL:
+    case AST_ARRAY_LITERAL: {
+        LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
+
+        // ==== allocate slot for literal ====
+        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
+
+        LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, type, "");
+        LLVMSetAlignment(address, LLVMABIAlignmentOfType(ctx->llvm_data_target, type));
+
+        // ==== return the block back ====
+        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+
+        LLVMValueRef literal = codegen_expression(ctx, node);
+
+        if (type_is_large(ctx, type)) {
+            u64 alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, type);
+            u64 abi_size  = LLVMABISizeOfType(ctx->llvm_data_target, type);
+
+            LLVMValueRef size = LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), abi_size, 0);
+
+            LLVMBuildMemMove(ctx->llvm_builder, address, alignment, literal, alignment, size);
+        } else {
+            LLVMBuildStore(ctx->llvm_builder, literal, address);
+        }
+
+        return address;
+    }
+
     case AST_UNARY_OP: {
         assert(node->as.unary_op.op == TOK_STAR);
 
@@ -729,6 +760,22 @@ static LLVMValueRef codegen_member_access(CodegenCtx *ctx, AstNode *node) {
             LLVMValueRef slice = codegen_expression(ctx, identifier);
 
             return LLVMBuildExtractValue(ctx->llvm_builder, slice, 1, "");
+        }
+        
+        case BUILTIN_ANY_DATA: {
+            AstNode *identifier = &ctx->file->ast.nodes[node->as.member_access.object];
+
+            LLVMValueRef any = codegen_expression(ctx, identifier);
+
+            return LLVMBuildExtractValue(ctx->llvm_builder, any, 0, "");
+        }
+        
+        case BUILTIN_ANY_TYPE_ID: {
+            AstNode *identifier = &ctx->file->ast.nodes[node->as.member_access.object];
+
+            LLVMValueRef any = codegen_expression(ctx, identifier);
+
+            return LLVMBuildExtractValue(ctx->llvm_builder, any, 1, "");
         }
         
         default:
@@ -1737,6 +1784,18 @@ LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId to, LL
 
     case TYPE_CONVERSION_FLOAT_WIDEN: {
         return LLVMBuildFPExt(ctx->llvm_builder, value, type, "");
+    }
+
+    case TYPE_CONVERSION_TO_ANY: {
+        LLVMValueRef data    = codegen_lvalue(ctx, node);
+        LLVMValueRef type_id = LLVMConstInt(LLVMInt32TypeInContext(ctx->llvm_ctx), node->resolved_type_id, 0);
+
+        LLVMValueRef any = LLVMGetPoison(type_to_llvm_type(ctx->ws->builtin_types.type_any));
+
+        any = LLVMBuildInsertValue(ctx->llvm_builder, any, data, 0, "any.data");
+        any = LLVMBuildInsertValue(ctx->llvm_builder, any, type_id, 1, "any.type_id");
+
+        return any;
     }
 
     default:

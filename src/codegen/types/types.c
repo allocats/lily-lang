@@ -62,6 +62,15 @@ static LLVMTypeRef base_type_to_llvm_type(const TypeId id) {
         return LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
     }
 
+    if (builtins->type_any == id) {
+        LLVMTypeRef ptr_type = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
+        LLVMTypeRef len_type = LLVMInt32TypeInContext(ctx->llvm_ctx);
+
+        LLVMTypeRef fields[] = { ptr_type, len_type }; 
+
+        return LLVMStructTypeInContext(ctx->llvm_ctx, fields, 2, 0);
+    }
+
     UNREACHABLE("Invalid base type");
 }
 

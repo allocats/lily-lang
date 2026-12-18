@@ -21,13 +21,15 @@
 #include <string.h>
 #include <unistd.h>
 
-#define STDLIB_DIR ".local/lily/std"
-#define LIBC_DIR ".local/lily/libc"
+#define LILYLIB_DIR ".local/lily/lily"
+#define STDLIB_DIR  ".local/lily/std"
+#define LIBC_DIR    ".local/lily/libc"
 
 #define FLAG_CMP(arg, flag) (strncmp((arg), (flag), sizeof((flag)) - 1) == 0)
 
 static char standard_library_path[PATH_MAX] = {0};
 static char libc_library_path[PATH_MAX]     = {0};
+static char lily_library_path[PATH_MAX]     = {0};
 
 /*
  *
@@ -40,6 +42,7 @@ typedef struct {
 } DispatchFileArg;
 
 static void standard_library_list_init(Driver *driver);
+static void load_library(Driver *driver, StandardLibraryList *list, const char *path, const char *lib);
 
 void driver_init(Driver *driver, const char *home) {
     assert(driver != null);
@@ -54,7 +57,7 @@ void driver_init(Driver *driver, const char *home) {
     /*
      *
      *
-     * Home directory & standard library directory
+     * Home directory, standard library directory
      *
      */
     driver->home_directory = home;
@@ -69,6 +72,10 @@ void driver_init(Driver *driver, const char *home) {
 
     driver->libc_library_directory = libc_library_path;
 
+    snprintf(lily_library_path, sizeof(lily_library_path), "%s/%s", home, LILYLIB_DIR);
+
+    driver->lily_library_directory = lily_library_path;
+
     standard_library_list_init(driver);
 
     /*
@@ -79,7 +86,7 @@ void driver_init(Driver *driver, const char *home) {
     i32 thread_count = sysconf(_SC_NPROCESSORS_ONLN);
 
     if (thread_count <= 0) {
-        thread_count = 1; // default to 1 thread if sysconf fails
+        thread_count = 4; // default to 4 thread if sysconf fails
     }
 
     if (thread_count > U8_MAX) {
@@ -221,14 +228,20 @@ static void standard_library_list_init(Driver *driver) {
     list->count    = 0;
     list->capacity = init_capacity;
 
-    DIR *directory = opendir(driver->standard_library_directory);
+    load_library(driver, list, driver->libc_library_directory, "libc");
+    load_library(driver, list, driver->standard_library_directory,  "std");
+    load_library(driver, list, driver->lily_library_directory, "lily");
+}
+
+static void load_library(Driver *driver, StandardLibraryList *list, const char *lib_path, const char *lib) {
+    DIR *directory = opendir(lib_path);
 
     if (!directory) {
         diagnostic_add_generic(
             &driver->global_diagnostic_engine,
             DIAG_ERROR,
-            "unable to load standard library!\nPath: %s",
-            driver->standard_library_directory
+            "unable to load library!\nPath: %s",
+            lib_path
         );
 
         return;
@@ -237,66 +250,18 @@ static void standard_library_list_init(Driver *driver) {
     struct dirent *entry = null;
 
     while ((entry = readdir(directory)) != null) {
-        if (entry->d_type != DT_DIR)
-            continue;
-
-        if (strcmp(entry->d_name, ".") == 0)
-            continue;
-        if (strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        const usize size = strlen(entry->d_name) + sizeof("std/");
-
-        char *name = arena_alloc(&list->arena, size);
-
-        i32 length = snprintf(name, size, "std/%s", entry->d_name);
-
-        str8 path = {
-            .ptr = name,
-            .len = length,
-        };
-
-        if (UNLIKELY(list->count >= list->capacity)) {
-            u64 old_size = list->capacity * sizeof(str8);
-            u64 new_size = old_size * 2;
-
-            list->paths = arena_realloc(&list->arena, list->paths, old_size, new_size);
-            list->capacity *= 2;
-        }
-
-        list->paths[list->count++] = path;
-    }
-
-    closedir(directory);
-
-    directory = opendir(driver->libc_library_directory);
-
-    if (!directory) {
-        diagnostic_add_generic(
-            &driver->global_diagnostic_engine,
-            DIAG_ERROR,
-            "unable to load libc library!\nPath: %s",
-            driver->libc_library_directory
-        );
-
-        return;
-    }
-
-    entry = null;
-
-    while ((entry = readdir(directory)) != null) {
-        str8 path = {0};
+        str8 path;
 
         if (entry->d_type == DT_REG) {
             if (strcmp(entry->d_name, "module.lily") != 0) {
                 continue;
             }
 
-            const usize size = sizeof("libc");
+            const usize size = strlen(lib) + 1;
 
             char *name = arena_alloc(&list->arena, size);
 
-            i32 length = snprintf(name, size, "libc");
+            i32 length = snprintf(name, size, "%s", lib);
 
             path = (str8) {
                 .ptr = name,
@@ -311,11 +276,11 @@ static void standard_library_list_init(Driver *driver) {
                 continue;
             }
 
-            const usize size = strlen(entry->d_name) + sizeof("libc/");
+            const usize size = strlen(entry->d_name) + strlen(lib) + sizeof("/");
 
             char *name = arena_alloc(&list->arena, size);
 
-            i32 length = snprintf(name, size, "libc/%s", entry->d_name);
+            i32 length = snprintf(name, size, "%s/%s", lib, entry->d_name);
 
             path = (str8) {
                 .ptr = name,

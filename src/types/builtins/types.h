@@ -11,17 +11,26 @@ typedef enum {
 
     BUILTIN_SLICE_POINTER,
     BUILTIN_SLICE_LENGTH,
+
+    BUILTIN_ANY_DATA,
+    BUILTIN_ANY_TYPE_ID,
 } BuiltinKind;
 
 typedef struct {
     ScopeId array_members;
     ScopeId slice_members;
+    ScopeId any_members;
 } BuiltinScopeIds;
 
 typedef struct {
     char *ptr;
     usize len;
 } __string;
+
+typedef struct {
+    void *data;
+    u32 id;
+} __any;
 
 #define BUILTIN_TYPES(X)                                                                    \
     X(void, "void", 0, 0, TYPE_FLAG_NONE)                                                   \
@@ -43,7 +52,8 @@ typedef struct {
     X(f32, "f32", sizeof(f32), alignof(f32), TYPE_FLAG_FLOATING)                            \
     X(f64, "f64", sizeof(f64), alignof(f64), TYPE_FLAG_FLOATING)                            \
                                                                                             \
-    X(va_list, "va_list", sizeof(va_list), alignof(va_list), 0)
+    X(va_list, "va_list", sizeof(va_list), alignof(va_list), 0)                             \
+    X(any, "any", sizeof(__any), alignof(__any), TYPE_FLAG_ANY)
 
 /*
  *
@@ -60,7 +70,7 @@ typedef struct {
     TypeId type_string;
 } BuiltinTypeIds;
 
-static_assert(68 == sizeof(BuiltinTypeIds));
+static_assert(72 == sizeof(BuiltinTypeIds));
 
 /*
  *

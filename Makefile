@@ -23,6 +23,7 @@ $(BINARY): $(OBJS) | $(BIN_DIR)
 	rm -rf $(STD_PATH)
 	mkdir -p $(STD_PATH)
 	cp -r ./stdlib/std $(STD_PATH)/std
+	cp -r ./stdlib/lily $(STD_PATH)/lily
 	cp -r ./stdlib/libc $(STD_PATH)/libc
 
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)

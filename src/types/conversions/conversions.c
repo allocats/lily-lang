@@ -13,6 +13,10 @@ TypeConversion types_implicit_conversion(TypeTable *table, BuiltinTypeIds *built
         return TYPE_CONVERSION_NONE;
     }
 
+    if (to == builtins->type_any) {
+        return TYPE_CONVERSION_TO_ANY;
+    }
+
     Type *from_type = &table->entries[from];
     Type *to_type   = &table->entries[to];
 

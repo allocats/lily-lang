@@ -9,6 +9,7 @@ typedef enum : u8 {
     TYPE_FLAG_INTEGER  = 1 << 0, // unsigned integer
     TYPE_FLAG_SIGNED   = 1 << 1, // signed integer
     TYPE_FLAG_FLOATING = 1 << 2,
+    TYPE_FLAG_ANY      = 1 << 3,
 } TypeFlags;
 
 typedef struct {

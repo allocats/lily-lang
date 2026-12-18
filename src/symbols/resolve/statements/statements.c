@@ -15,6 +15,8 @@
 #include "symbols/resolve/type_expressions/type_expressions.h"
 #include "symbols/symbol/kinds.h"
 #include "symbols/table/global/table.h"
+#include "types/conversions/conversions.h"
+#include "types/conversions/types.h"
 #include "types/entries/entries.h"
 #include "utils/macros.h"
 
@@ -94,6 +96,10 @@ bool resolve_variable_declaration(Resolver *r, AstNode *node) {
                 symbol->state = RESOLVE_ERROR;
                 return false;
             }
+
+            TypeConversion conversion = types_implicit_conversion(r->type_table, r->builtin_types, expr_type_id, type_id);
+
+            init_expr_node->resolved_type_conversion = conversion;
         }
     } else {
         AstNode *init_expr_node = &r->ast->nodes[node->as.variable_decl.init_expr];

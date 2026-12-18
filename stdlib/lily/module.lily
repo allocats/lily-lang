@@ -1,0 +1,35 @@
+TypeInfoKind :: enum {
+    TypeInfoKindInteger;
+    TypeInfoKindFloating;
+    TypeInfoKindBool;
+
+    TypeInfoKindArray;
+    TypeInfoKindPointer;
+    TypeInfoKindSlice;
+}
+
+TypeInfo :: struct { 
+    name: string;
+    size: u32;
+    alignment: u32;
+
+    kind: TypeInfoKind;
+    variant: TypeInfoVariants;
+}
+
+TypeInfoVariants :: union {
+    integer:    TypeInfoInteger;
+    floating:   TypeInfoFloating;
+    boolean:    TypeInfoBool;
+    pointer:    TypeInfoPointer;
+    array:      TypeInfoArray;
+    slice:      TypeInfoSlice;
+}
+
+TypeInfoInteger  :: struct { signed: bool; }
+TypeInfoFloating :: struct {}
+TypeInfoBool     :: struct {}
+
+TypeInfoPointer  :: struct { pointee: *TypeInfo; }
+TypeInfoArray    :: struct { element: *TypeInfo; }
+TypeInfoSlice    :: struct { element: *TypeInfo; }
