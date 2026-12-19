@@ -6,6 +6,8 @@
 
 #include <llvm-c/Types.h>
 
+LLVMValueRef codegen_type_table(CodegenCtx *ctx);
+
 LLVMTypeRef type_to_llvm_type(TypeId id);
 
 bool type_is_slice(CodegenCtx *ctx, TypeId id);

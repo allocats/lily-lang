@@ -79,6 +79,7 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
     ws->id             = id;
     ws->name           = name;
     ws->entry_point_id = GLOBAL_SYMBOL_ID_NONE;
+    ws->type_table_id  = GLOBAL_SYMBOL_ID_NONE;
 
     ws->options = (WorkspaceBuildOptions){
         .optimisation_level = OPT_NONE,

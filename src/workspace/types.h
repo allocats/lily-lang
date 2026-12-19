@@ -173,6 +173,13 @@ typedef struct {
 
     /*
      *
+     * Type table symbol id to be emitted for reflection
+     *
+     */
+    SymbolId type_table_id;
+
+    /*
+     *
      * Compile time interpreter for code execution and const evaluation
      *
      */
@@ -186,8 +193,6 @@ typedef struct {
     Timer frontend_timer;
     Timer backend_timer;
     Timer linker_timer;
-
-    File *compiler_module_file;
 } Workspace;
 
 #endif // !LILY_WORKSPACE_TYPES_H

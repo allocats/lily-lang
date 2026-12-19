@@ -1,11 +1,13 @@
-TypeInfoKind :: enum {
-    TypeInfoKindInteger;
-    TypeInfoKindFloating;
-    TypeInfoKindBool;
+// The compiler will set its value
+type_table: []TypeInfo;
 
-    TypeInfoKindArray;
-    TypeInfoKindPointer;
-    TypeInfoKindSlice;
+TypeInfoKind :: enum {
+    Integer;
+    Floating;
+    Boolean;
+    Array;
+    Pointer;
+    Slice;
 }
 
 TypeInfo :: struct { 
@@ -33,3 +35,9 @@ TypeInfoBool     :: struct {}
 TypeInfoPointer  :: struct { pointee_type_id: u32; }
 TypeInfoArray    :: struct { element_type_id: u32; }
 TypeInfoSlice    :: struct { element_type_id: u32; }
+
+
+
+type_info_of :: fn(id: u32) -> *TypeInfo {
+    return &(type_table[id]);
+}

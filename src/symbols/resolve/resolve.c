@@ -40,6 +40,8 @@ extern Driver driver;
  */
 
 static StringId main_string_id = GLOBAL_STRING_ID_NONE;
+static StringId type_info_string_id = GLOBAL_STRING_ID_NONE;
+static StringId type_table_string_id = GLOBAL_STRING_ID_NONE;
 
 /*
  *
@@ -63,6 +65,8 @@ bool resolve_symbols(Workspace *ws) {
     u32 count = ws->global_symbol_table.symbol_count;
 
     main_string_id = global_string_intern_cstr(&ws->global_string_interner, "main");
+    type_info_string_id = global_string_intern_cstr(&ws->global_string_interner, "TypeInfo");
+    type_table_string_id = global_string_intern_cstr(&ws->global_string_interner, "type_table");
 
     assert(main_string_id != GLOBAL_STRING_ID_NONE);
 
@@ -456,6 +460,10 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
 
     TypeId struct_type_id = type_table_intern_nominal(r->type_table, TYPE_STRUCT, id);
     assert(struct_type_id != TYPE_ID_NONE);
+
+    if (symbol->name_id == type_info_string_id && r->file->library == LIBRARY_LILY) {
+        r->builtin_types->type_type_info = struct_type_id;
+    }
 
     Type *struct_type = &r->type_table->entries[struct_type_id];
 
@@ -1110,6 +1118,10 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
 
     File *file    = r->ws->file_interner.entries[symbol->file_id];
     AstNode *node = &file->ast.nodes[symbol->ast_node_id];
+
+    if (symbol->name_id == type_table_string_id && file->library == LIBRARY_LILY) {
+        r->ws->type_table_id = id;
+    }
 
     node->resolved_symbol_id = id;
 

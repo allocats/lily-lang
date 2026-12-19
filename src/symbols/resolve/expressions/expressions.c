@@ -791,6 +791,8 @@ static TypeId resolve_index(Resolver *r, AstNode *node, TypeId expected_type) {
         return TYPE_ID_NONE;
     }
 
+    node->resolved_symbol_id = identifier_node->resolved_symbol_id;
+
     bool type_is_array = type_is_kind(r->type_table, identifier_type, TYPE_ARRAY);
     bool type_is_slice = type_is_kind(r->type_table, identifier_type, TYPE_SLICE);
 

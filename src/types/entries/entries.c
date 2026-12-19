@@ -8,6 +8,7 @@
 #include "utils/types.h"
 #include "workspace/types.h"
 #include <assert.h>
+#include <stdio.h>
 
 #define CHECK(ty, value) \
     (((value) >= ty##_MIN) && ((value) <= ty##_MAX))
@@ -341,6 +342,14 @@ bool types_are_comparable(TypeTable *table, BuiltinTypeIds *builtins, TypeId lhs
 
     if (lhs == rhs) {
         return true;
+    }
+
+    if (type_is_kind(table, lhs, TYPE_ENUM)) {
+        return rhs = table->entries[lhs].as.enum_type.underlying_type_id;
+    }
+
+    if (type_is_kind(table, rhs, TYPE_ENUM)) {
+        return lhs = table->entries[rhs].as.enum_type.underlying_type_id;
     }
 
     if (type_is_unsigned_int(builtins, lhs) && type_is_unsigned_int(builtins, rhs)) {

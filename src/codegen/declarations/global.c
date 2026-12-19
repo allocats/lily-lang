@@ -8,6 +8,7 @@
 #include <assert.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
+#include <stdio.h>
 
 LLVMValueRef codegen_global_variable(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);
@@ -52,6 +53,12 @@ LLVMValueRef codegen_global_variable(CodegenCtx *ctx, AstNode *node) {
     }
 
     ctx->symbol_map[node->resolved_symbol_id] = variable;
+
+    if (node->resolved_symbol_id == ctx->ws->type_table_id) {
+        LLVMValueRef type_table = codegen_type_table(ctx);
+
+        LLVMSetInitializer(variable, type_table);
+    }
 
     return variable;
 }
