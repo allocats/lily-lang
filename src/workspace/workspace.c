@@ -371,9 +371,11 @@ static void standard_library_map_init(Workspace *ws) {
     map->count   = list->count;
 
     for (u32 i = 0; i < list->count; i += 1) {
-        debug_log("Registering STD module: %.*s", STR8_FMT(list->paths[i]));
+        LibraryEntry *entry = &list->entries[i];
 
-        StringId string_id = local_string_lookup_str8(&driver.local_string_interners[0], list->paths[i]);
+        debug_log("Registering STD module: %.*s", STR8_FMT(entry->path));
+
+        StringId string_id = local_string_lookup_str8(&driver.local_string_interners[0], entry->path);
 
         string_id = local_string_get_id(string_id);
 
@@ -394,7 +396,7 @@ static void standard_library_map_init(Workspace *ws) {
             sizeof(scratch),
             "%s/.local/lily/%.*s/module.lily",
             driver.home_directory,
-            STR8_FMT(list->paths[i])
+            STR8_FMT(entry->path)
         );
 
         debug_log("Mapping std module: %.*s", n, scratch);
@@ -408,8 +410,14 @@ static void standard_library_map_init(Workspace *ws) {
             .len = n
         };
 
+        FileId id = file_intern(&ws->file_interner, path);
+
         map->entries[i].path    = path;
-        map->entries[i].file_id = file_intern(&ws->file_interner, path);
+        map->entries[i].file_id = id;
+
+        File *file = workspace_get_file(ws, id);
+
+        file->library = entry->library;
     }
 
     debug_log("Set Workspace %u standard library", ws->id);

@@ -1,4 +1,4 @@
-#import "std/io";
+#import "core/io";
 
 main :: fn() {
     println("Hello lily <3");

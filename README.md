@@ -54,10 +54,10 @@ Lily is a simple low level sytems procedural programming language, aiming to bri
 
 ## Example: Hello world
 
-The bog standard example to print to the terminal
+The bog standard hello world in lily
 
 ```odin
-#import "std/io";
+#import "core/io";
 
 main :: fn() {
     println("Hello lily <3");

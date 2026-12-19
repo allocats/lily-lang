@@ -102,7 +102,7 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
     local_string_intern_cstr(interner, "null");
 
     for (u32 i = 0; i < driver.standard_library_path_list.count; i += 1) {
-        local_string_intern_str8(interner, driver.standard_library_path_list.paths[i]);
+        local_string_intern_str8(interner, driver.standard_library_path_list.entries[i].path);
     }
 }
 

@@ -10,6 +10,13 @@
 #include <pthread.h>
 
 typedef enum {
+    LIBRARY_NONE,
+    LIBRARY_LILY,
+    LIBRARY_LIBC,
+    LIBRARY_CORE,
+} FileLibrary;
+
+typedef enum {
     FILE_ERROR = 0,
     FILE_ALLOCATED,
     FILE_LEXING,
@@ -28,6 +35,8 @@ typedef struct {
 typedef struct {
     WorkspaceId workspace_id;
     FileId id;
+
+    FileLibrary library;
 
     _Atomic(FileStage) stage;
 

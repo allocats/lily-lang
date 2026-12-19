@@ -3,6 +3,7 @@
 
 #include "codegen/types.h"
 #include "diagnostics/types.h"
+#include "files/types.h"
 #include "string_interner/local/types.h"
 #include "symbols/table/local/types.h"
 #include "threadpool/types.h"
@@ -10,9 +11,14 @@
 #include "workspace/types.h"
 
 typedef struct {
+    str8        path;
+    FileLibrary library;
+} LibraryEntry;
+
+typedef struct {
     Arena arena;
 
-    str8 *paths;
+    LibraryEntry *entries;
     u32 count;
     u32 capacity;
 } StandardLibraryList;
@@ -41,11 +47,9 @@ typedef struct {
     ThreadPool thread_pool;
 
     const char *home_directory;
-    const char *standard_library_directory;
+    const char *core_library_directory;
     const char *libc_library_directory;
     const char *lily_library_directory;
-
-    const char *lily_compiler_module_path; // essentially a prelude module
 
     StandardLibraryList standard_library_path_list;
 

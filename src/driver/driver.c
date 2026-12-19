@@ -4,6 +4,7 @@
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/types.h"
 #include "driver/types.h"
+#include "files/types.h"
 #include "string_interner/local/interner.h"
 #include "symbols/table/local/types.h"
 #include "threadpool/threadpool.h"
@@ -21,29 +22,25 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LILYLIB_DIR ".local/lily/lily"
-#define STDLIB_DIR  ".local/lily/std"
-#define LIBC_DIR    ".local/lily/libc"
+// ====== standard library memory & paths ======
 
-#define FLAG_CMP(arg, flag) (strncmp((arg), (flag), sizeof((flag)) - 1) == 0)
+#define CORE_LIB_DIR ".local/lily/core"
+#define LILY_LIB_DIR ".local/lily/lily"
+#define LIBC_LIB_DIR ".local/lily/libc"
 
-static char standard_library_path[PATH_MAX] = {0};
-static char libc_library_path[PATH_MAX]     = {0};
-static char lily_library_path[PATH_MAX]     = {0};
-static char lily_module_path[PATH_MAX]      = {0};
+static char core_library_path[PATH_MAX] = {0};
+static char libc_library_path[PATH_MAX] = {0};
+static char lily_library_path[PATH_MAX] = {0};
 
-/*
- *
- * simply used for dispatching threads
- *
- */
+// ====== thread dispacth arg ======
+
 typedef struct {
     Workspace *ws;
     str8 path;
 } DispatchFileArg;
 
 static void standard_library_list_init(Driver *driver);
-static void load_library(Driver *driver, StandardLibraryList *list, const char *path, const char *lib);
+static void load_library(Driver *driver, StandardLibraryList *list, const char *path, char *lib, FileLibrary kind);
 
 void driver_init(Driver *driver, const char *home) {
     assert(driver != null);
@@ -65,21 +62,17 @@ void driver_init(Driver *driver, const char *home) {
 
     diagnostic_engine_init(&driver->global_diagnostic_engine);
 
-    snprintf(standard_library_path, sizeof(standard_library_path), "%s/%s", home, STDLIB_DIR);
+    snprintf(core_library_path, sizeof(core_library_path), "%s/%s", home, CORE_LIB_DIR);
 
-    driver->standard_library_directory = standard_library_path;
+    driver->core_library_directory = core_library_path;
 
-    snprintf(libc_library_path, sizeof(libc_library_path), "%s/%s", home, LIBC_DIR);
+    snprintf(libc_library_path, sizeof(libc_library_path), "%s/%s", home, LIBC_LIB_DIR);
 
     driver->libc_library_directory = libc_library_path;
 
-    snprintf(lily_library_path, sizeof(lily_library_path), "%s/%s", home, LILYLIB_DIR);
+    snprintf(lily_library_path, sizeof(lily_library_path), "%s/%s", home, LILY_LIB_DIR);
 
     driver->lily_library_directory = lily_library_path;
-
-    snprintf(lily_module_path, sizeof(lily_module_path), "%s/%s/module.lily", home, LILYLIB_DIR);
-
-    driver->lily_compiler_module_path = lily_module_path;
 
     standard_library_list_init(driver);
 
@@ -224,29 +217,29 @@ void driver_destroy(Driver *driver) {
 static void standard_library_list_init(Driver *driver) {
     StandardLibraryList *list = &driver->standard_library_path_list;
 
-    constexpr u32 init_kb       = 1;
-    constexpr u32 init_capacity = ARENA_KB(init_kb) / sizeof(str8);
+    constexpr u32 init_kb       = 2;
+    constexpr u32 init_capacity = ARENA_KB(init_kb) / sizeof(LibraryEntry);
 
     arena_init(&list->arena, ARENA_KB(init_kb), ALIGN_DEFAULT);
 
-    list->paths    = arena_calloc(&list->arena, init_capacity * sizeof(str8));
+    list->entries  = arena_calloc(&list->arena, init_capacity * sizeof(LibraryEntry));
     list->count    = 0;
     list->capacity = init_capacity;
 
-    load_library(driver, list, driver->lily_library_directory, "lily");
-    load_library(driver, list, driver->libc_library_directory, "libc");
-    load_library(driver, list, driver->standard_library_directory,  "std");
+    load_library(driver, list, driver->lily_library_directory, "lily", LIBRARY_LILY);
+    load_library(driver, list, driver->libc_library_directory, "libc", LIBRARY_LIBC);
+    load_library(driver, list, driver->core_library_directory, "core", LIBRARY_CORE);
 }
 
-static void load_library(Driver *driver, StandardLibraryList *list, const char *lib_path, const char *lib) {
-    DIR *directory = opendir(lib_path);
+static void load_library(Driver *driver, StandardLibraryList *list, const char *path, char *lib, FileLibrary kind) {
+    DIR *directory = opendir(path);
 
     if (!directory) {
         diagnostic_add_generic(
             &driver->global_diagnostic_engine,
             DIAG_ERROR,
             "unable to load library!\nPath: %s",
-            lib_path
+            path
         );
 
         return;
@@ -255,7 +248,7 @@ static void load_library(Driver *driver, StandardLibraryList *list, const char *
     struct dirent *entry = null;
 
     while ((entry = readdir(directory)) != null) {
-        str8 path;
+        LibraryEntry library_entry;
 
         if (entry->d_type == DT_REG) {
             if (strcmp(entry->d_name, "module.lily") != 0) {
@@ -268,10 +261,9 @@ static void load_library(Driver *driver, StandardLibraryList *list, const char *
 
             i32 length = snprintf(name, size, "%s", lib);
 
-            path = (str8) {
-                .ptr = name,
-                .len = length,
-            };
+            library_entry.library  = kind;
+            library_entry.path.ptr = name;
+            library_entry.path.len = length;
         } else {
             if (entry->d_type != DT_DIR) {
                 continue;
@@ -287,21 +279,20 @@ static void load_library(Driver *driver, StandardLibraryList *list, const char *
 
             i32 length = snprintf(name, size, "%s/%s", lib, entry->d_name);
 
-            path = (str8) {
-                .ptr = name,
-                .len = length,
-            };
+            library_entry.library  = kind;
+            library_entry.path.ptr = name;
+            library_entry.path.len = length;
         }
 
         if (UNLIKELY(list->count >= list->capacity)) {
-            u64 old_size = list->capacity * sizeof(str8);
+            u64 old_size = list->capacity * sizeof(LibraryEntry);
             u64 new_size = old_size * 2;
 
-            list->paths = arena_realloc(&list->arena, list->paths, old_size, new_size);
+            list->entries = arena_realloc(&list->arena, list->entries, old_size, new_size);
             list->capacity *= 2;
         }
 
-        list->paths[list->count++] = path;
+        list->entries[list->count++] = library_entry;
     }
 
     closedir(directory);

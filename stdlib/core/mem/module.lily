@@ -1,6 +1,6 @@
 libc :: #import "libc";
 
-#import "std/assert";
+#import "core/assert";
 
 /*
 
