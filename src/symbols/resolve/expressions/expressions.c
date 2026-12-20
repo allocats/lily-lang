@@ -333,7 +333,7 @@ static TypeId resolve_unary_op(Resolver *r, AstNode *node, TypeId expected_type)
 
         const Symbol *symbol = &r->symbol_table->symbols[operand_node->resolved_symbol_id];
 
-        if (symbol->flags & AST_FLAG_CONSTANT) {
+        if (symbol->flags & AST_FLAG_CONSTANT && !(symbol->flags & AST_FLAG_INTRINSIC)) {
             resolver_cannot_address_constant(r, operand_node, symbol->name_id);
             return TYPE_ID_NONE;
         }

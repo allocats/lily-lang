@@ -22,7 +22,7 @@ LLVMValueRef codegen_type_table(CodegenCtx *ctx) {
     LLVMTypeRef slice_type = LLVMStructTypeInContext(ctx->llvm_ctx, slice_fields, 2, 0);
 
     // ====== build the type info struct =======
-    //
+
     LLVMTypeRef type_info_type = type_to_llvm_type(ctx->ws->builtin_types.type_type_info);
 
     u32 llvm_size = LLVMABISizeOfType(ctx->llvm_data_target, type_info_type);
@@ -57,7 +57,7 @@ LLVMValueRef codegen_type_table(CodegenCtx *ctx) {
 
     LLVMValueRef fields[2] = {
         array,
-        LLVMConstInt(LLVMInt32TypeInContext(ctx->llvm_ctx), count, 0)
+        LLVMConstInt(LLVMInt64TypeInContext(ctx->llvm_ctx), count, 0)
     };
 
     LLVMValueRef result = LLVMConstNamedStruct(slice_type, fields, 2);
@@ -69,27 +69,6 @@ LLVMValueRef codegen_type_table(CodegenCtx *ctx) {
 
 static LLVMValueRef codegen_type_info(CodegenCtx *ctx, LLVMTypeRef type, TypeInfo *info) {
     LLVMTypeRef i32_type = LLVMInt32TypeInContext(ctx->llvm_ctx);
-
-    // ====== name ======
-
-    LLVMValueRef name_data      = LLVMConstStringInContext2(ctx->llvm_ctx, info->name.ptr, info->name.len, false);
-    LLVMTypeRef  name_data_type = LLVMTypeOf(name_data);
-    LLVMValueRef name_global    = LLVMAddGlobal(ctx->llvm_module, name_data_type, "type_info_name");
-
-    LLVMSetInitializer(name_global, name_data);
-    LLVMSetGlobalConstant(name_global, true);
-
-    LLVMValueRef zero = LLVMConstInt(i32_type, 0, false);
-    LLVMValueRef indices[] = { zero, zero };
-
-    LLVMValueRef name_pointer = LLVMConstInBoundsGEP2(name_data_type, name_global, indices, 2);
-
-    LLVMValueRef name_fields[] = {
-        name_pointer,
-        LLVMConstInt(i32_type, info->name.len, false),
-    };
-
-    LLVMValueRef name = LLVMConstStructInContext(ctx->llvm_ctx, name_fields, 2, false);
 
     // ====== variant ======
 
@@ -119,12 +98,15 @@ static LLVMValueRef codegen_type_info(CodegenCtx *ctx, LLVMTypeRef type, TypeInf
     // ====== type info ======
 
     LLVMValueRef values[] = {
-        name,
         LLVMConstInt(i32_type, info->size, false),
         LLVMConstInt(i32_type, info->alignment, false),
         LLVMConstInt(i32_type, info->kind, false),
+
+        // TODO: const union thingy for the value, rn we can use this
+        // since it's only a u32 , but once we add new fields it will
+        // break and this needs to chagne.
         LLVMConstInt(i32_type, variant_value, false)
     };
 
-    return LLVMConstNamedStruct(type, values, 5);
+    return LLVMConstNamedStruct(type, values, 4);
 }

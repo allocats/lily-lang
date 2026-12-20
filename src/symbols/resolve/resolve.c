@@ -538,8 +538,15 @@ static bool resolve_struct(Resolver *r, SymbolId id) {
 
         const Type *field_type = &r->type_table->entries[field_type_id];
 
-        if (field_type->kind == TYPE_STRUCT) {
+        if (
+            field_type->kind == TYPE_UNION  || 
+            field_type->kind == TYPE_STRUCT || 
+            field_type->kind == TYPE_SLICE  || 
+            field_type->kind == TYPE_ARRAY
+        ) {
             bool struct_is_a_legal_field = resolve_symbol(r->ws, field_type->symbol_id);
+
+            field_type = &r->type_table->entries[field_type_id];
 
             symbol = resolver_get_symbol(r, id);
 
@@ -729,8 +736,15 @@ static bool resolve_union(Resolver *r, SymbolId id) {
 
         const Type *field_type = &r->type_table->entries[field_type_id];
 
-        if (field_type->kind == TYPE_UNION) {
+        if (
+            field_type->kind == TYPE_UNION  || 
+            field_type->kind == TYPE_STRUCT || 
+            field_type->kind == TYPE_SLICE  || 
+            field_type->kind == TYPE_ARRAY
+        ) {
             bool union_is_a_legal_field = resolve_symbol(r->ws, field_type->symbol_id);
+
+            field_type = &r->type_table->entries[field_type_id];
 
             symbol = resolver_get_symbol(r, id);
 
@@ -778,8 +792,41 @@ static bool resolve_union(Resolver *r, SymbolId id) {
     }
 
     if (node->as.union_decl.alignment_directive != AST_NODE_ID_NONE) {
-        // const eval here
-        UNREACHABLE("#align is not fully supported yet!");
+        AstNodeId directive_id  = node->as.union_decl.alignment_directive;
+        AstNode *directive_node = &r->file->ast.nodes[directive_id];
+
+        AstNodeId expr_id  = directive_node->as.align_directive.expr;
+        AstNode *expr_node = &r->file->ast.nodes[expr_id];
+
+        CompileTimeValue alignment = interpreter_eval_node(&r->ws->interpreter, r->file, expr_id);
+
+        if (alignment.kind == COMPILE_TIME_ERROR) {
+            result = false;
+
+            diagnostic_add_token_span(
+                &driver.global_diagnostic_engine,
+                r->file,
+                DIAG_ERROR,
+                expr_node->tokens,
+                "#align value is not a compile time constant",
+                "this value must be known at compile time"
+            );
+        } else {
+            if (alignment.kind != COMPILE_TIME_INTEGER) {
+                result = false;
+
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    expr_node->tokens,
+                    "#align value is not an integer",
+                    "this value must be know an integer"
+                );
+            } else {
+                union_type->alignment = alignment.as.integer;
+            }
+        }
     } else {
         if (union_type->size % union_type->alignment != 0) {
             u32 size = 0;
@@ -1121,6 +1168,8 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
 
     if (symbol->name_id == type_table_string_id && file->library == LIBRARY_LILY) {
         r->ws->type_table_id = id;
+
+        symbol->flags |= (AST_FLAG_CONSTANT | AST_FLAG_INTRINSIC);
     }
 
     node->resolved_symbol_id = id;
@@ -1211,7 +1260,7 @@ static bool resolve_global_variable(Resolver *r, SymbolId id) {
         result = false;
     }
 
-    if (symbol->flags & AST_FLAG_CONSTANT && !(symbol->flags & AST_FLAG_FOREIGN)) {
+    if (symbol->flags & AST_FLAG_CONSTANT && !(symbol->flags & AST_FLAG_FOREIGN || symbol->flags & AST_FLAG_INTRINSIC)) {
         assert(node->as.variable_decl.init_expr != AST_NODE_ID_NONE);
 
         AstNodeId init_expr_id = node->as.variable_decl.init_expr;

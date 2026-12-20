@@ -10,8 +10,8 @@
 #include "utils/wrappers.h"
 
 #include <assert.h>
-
 #include <llvm-c/Core.h>
+#include <llvm-c/Target.h>
 #include <llvm-c/Types.h>
 #include <string.h>
 
@@ -47,7 +47,9 @@ static LLVMTypeRef base_type_to_llvm_type(const TypeId id) {
     }
 
     if (builtins->type_isize == id || builtins->type_usize == id) {
-        return LLVMInt64TypeInContext(ctx->llvm_ctx);
+        u64 pointer_size = LLVMPointerSize(ctx->llvm_data_target) * 8;
+
+        return LLVMIntTypeInContext(ctx->llvm_ctx, pointer_size);
     }
 
     if (builtins->type_f32 == id) {
@@ -118,15 +120,20 @@ static LLVMTypeRef union_type_to_llvm_type(TypeId id) {
     const Type *type     = &ctx->ws->type_table.entries[id];
     const Symbol *symbol = &ctx->ws->global_symbol_table.symbols[type->symbol_id];
 
-    const bool is_packed = symbol->flags & AST_FLAG_PACKED;
-
-    LLVMTypeRef byte_array = LLVMArrayType2(LLVMInt8TypeInContext(ctx->llvm_ctx), type->size);
-
     // get the name
     str8 str = ctx->ws->global_string_interner.entries[symbol->name_id].str;
     char *name = strndup(str.ptr, str.len);
 
     LLVMTypeRef llvm_type = LLVMStructCreateNamed(ctx->llvm_ctx, name);
+
+    // set this incase the field uses it (*foo)
+    ctx->type_map[id] = llvm_type;
+
+    const bool is_packed = symbol->flags & AST_FLAG_PACKED;
+
+    u32 element_bytes      = type->alignment > 8 ? 8 : type->alignment;
+    LLVMTypeRef element    = LLVMIntTypeInContext(ctx->llvm_ctx, element_bytes * 8);
+    LLVMTypeRef byte_array = LLVMArrayType2(element, type->size / element_bytes);
 
     LLVMStructSetBody(llvm_type, &byte_array, 1, is_packed);
 

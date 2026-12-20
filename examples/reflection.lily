@@ -1,0 +1,36 @@
+#import "lily";
+#import "core/io";
+
+reflect :: fn(arg: any) {
+    type_info := type_info_of(arg.type_id);
+
+    if type_info.kind == TypeInfoKind.Integer {
+        if type_info.variant.integer.signed {
+            value := cast(*i64) arg.data;
+
+            println("%ld", *value);
+        } else {
+            value := cast(*u64) arg.data;
+
+            println("%lu", *value);
+        }
+    } else if type_info.kind == TypeInfoKind.Floating {
+        value := cast(*f64) arg.data;
+
+        println("%lf", *value);
+    } else if type_info.kind == TypeInfoKind.Boolean {
+        value := cast(*bool) arg.data;
+
+        if *value == true {
+            println("true");
+        } else {
+            println("false");
+        }
+    }
+}
+
+main :: fn() {
+    reflect(1);
+    reflect(1.5);
+    reflect(false);
+}

@@ -35,7 +35,7 @@ TypeInfo *type_info_from_entry(Workspace *ws, Type *type) {
     }
 
     default: {
-        printf("TypeInfo: Not yet supported %s\n", TYPE_KIND_STRINGS[type->kind]);
+        // printf("TypeInfo: Not yet supported %s\n", TYPE_KIND_STRINGS[type->kind]);
         return null;
     }
     }
@@ -47,10 +47,6 @@ static TypeInfo *base_to_info(Workspace *ws, Type *type) {
     info->kind = get_kind(ws, type);
     info->size = type->size;
     info->alignment = type->alignment;
-
-    Symbol *symbol = &ws->global_symbol_table.symbols[type->symbol_id];
-
-    info->name = ws->global_string_interner.entries[symbol->name_id].str;
 
     switch (info->kind) {
     case TYPE_INFO_KIND_INTEGER: {
@@ -72,7 +68,6 @@ static TypeInfo *pointer_to_info(Workspace *ws, Type *type) {
     TypeInfo *info = arena_alloc(&ws->type_table.gpa, sizeof(TypeInfo));
 
     info->kind = TYPE_INFO_KIND_POINTER;
-    info->name = STR8_FROM_CSTR("type.pointer");
     info->size = type->size;
     info->alignment = type->alignment;
     info->variant.pointer.pointee = type->as.pointer_type.pointee_id;
@@ -84,7 +79,6 @@ static TypeInfo *array_to_info(Workspace *ws, Type *type) {
     TypeInfo *info = arena_alloc(&ws->type_table.gpa, sizeof(TypeInfo));
 
     info->kind = TYPE_INFO_KIND_ARRAY;
-    info->name = STR8_FROM_CSTR("type.array");
     info->size = type->size;
     info->alignment = type->alignment;
     info->variant.array.element = type->as.array_type.element_id;
@@ -96,7 +90,6 @@ static TypeInfo *slice_to_info(Workspace *ws, Type *type) {
     TypeInfo *info = arena_alloc(&ws->type_table.gpa, sizeof(TypeInfo));
 
     info->kind = TYPE_INFO_KIND_SLICE;
-    info->name = STR8_FROM_CSTR("type.slice");
     info->size = type->size;
     info->alignment = type->alignment;
     info->variant.slice.element = type->as.slice_type.element_id;

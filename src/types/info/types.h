@@ -3,6 +3,7 @@
 
 #include "ids.h"
 #include "utils/types.h"
+
 #include <assert.h>
 
 typedef enum {
@@ -17,8 +18,6 @@ typedef enum {
 } TypeInfoKind;
 
 typedef struct { 
-    str8 name;
-
     u32 size;
     u32 alignment;
 
@@ -44,8 +43,8 @@ typedef struct {
             TypeId element;
         } slice;
     } variant;
-} __attribute__((aligned(32))) TypeInfo;
+} TypeInfo;
 
-static_assert(32 == sizeof(TypeInfo));
+static_assert(16 == sizeof(TypeInfo));
 
 #endif // !LILY_TYPES_INFO_TYPES_H
