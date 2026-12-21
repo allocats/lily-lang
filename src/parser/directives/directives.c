@@ -37,7 +37,7 @@ static thread_local char relative_scratch[PATH_MAX] = {0};
  * this MUST be updated as new directives are added
  *
  */
-static constexpr u32 directive_count          = 11;
+static constexpr u32 directive_count          = 12;
 static AstKind directive_lut[directive_count] = {0};
 
 /*
@@ -74,6 +74,7 @@ void init_directive_lut(LocalStringInterner *string_interner) {
     directive_lut[intern("inline")]              = AST_INLINE_DIRECTIVE;
     directive_lut[intern("noinline")]            = AST_NOINLINE_DIRECTIVE;
     directive_lut[intern("must_use")]            = AST_MUST_USE_DIRECTIVE;
+    directive_lut[intern("c_call")]              = AST_C_CALL_DIRECTIVE;
     directive_lut[intern("workspace_no_output")] = AST_WORKSPACE_NO_OUTPUT_DIRECTIVE;
 
 #undef intern
@@ -148,6 +149,7 @@ AstNodeId parse_directive(Parser *p) {
     case AST_INLINE_DIRECTIVE:
     case AST_NOINLINE_DIRECTIVE:
     case AST_MUST_USE_DIRECTIVE:
+    case AST_C_CALL_DIRECTIVE:
         return id;
 
     case AST_ALIGN_DIRECTIVE:

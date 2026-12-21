@@ -19,8 +19,19 @@
 
 extern thread_local ThreadContext thread_context;
 
+typedef struct {
+    LLVMTypeRef *types;
+    u32 count;
+} LLVMParameters;
+
 // ========= Intrinsic =========
 static LLVMValueRef codegen_intrinsic_function(CodegenCtx *ctx, const SymbolId id, const Symbol *symbol);
+
+// ========= Lily Calling Convention =========
+static LLVMParameters codegen_call_arguments(CodegenCtx *ctx, Symbol *symbol, u32 count);
+
+// ========= C Calling Convention =========
+static LLVMParameters codegen_c_call_arguments(CodegenCtx *ctx, Symbol *symbol, u32 count);
 
 /* 
  *
@@ -75,41 +86,15 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
         is_variadic = true;
     }
 
-    // We use a stack if the number of parameters doesn't exceed a certain number
-    LLVMTypeRef paramter_types_stack_allocation[STACK_ALLOCATION_THRESHOLD];
+    LLVMParameters parameter_types;
 
-    u32 paramter_count_doubled = parameter_count * 2;
-
-    LLVMTypeRef *parameter_types = paramter_count_doubled <= STACK_ALLOCATION_THRESHOLD
-                                       ? paramter_types_stack_allocation
-                                       : lily_alloc(sizeof(LLVMTypeRef) * paramter_count_doubled);
-
-    u32 paramter_index = 0;
-
-    for (u32 i = 0; i < parameter_count; i += 1) {
-        SymbolId parameter_id = symbol->as.function_symbol.parameters[i];
-        assert(parameter_id != GLOBAL_SYMBOL_ID_NONE);
-
-        Symbol *parameter_symbol = &ctx->ws->global_symbol_table.symbols[parameter_id];
-        assert(parameter_symbol->kind == SYMBOL_PARAMETER);
-
-        TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
-
-        if (type_is_slice(ctx, parameter_type_id)) {
-            parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
-            parameter_types[paramter_index++] = type_to_llvm_type(ctx->ws->builtin_types.type_usize);
-        } else {
-            LLVMTypeRef type = type_to_llvm_type(parameter_type_id);
-
-            if (type_is_large(ctx, type)) {
-                parameter_types[paramter_index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
-            } else {
-                parameter_types[paramter_index++] = type;
-            }
-        }
+    if (symbol->flags & AST_FLAG_C_CALL) {
+        parameter_types = codegen_c_call_arguments(ctx, symbol, parameter_count);
+    } else {
+        parameter_types = codegen_call_arguments(ctx, symbol, parameter_count);
     }
 
-    LLVMTypeRef function_type = LLVMFunctionType(return_type, parameter_types, paramter_index, is_variadic);
+    LLVMTypeRef function_type = LLVMFunctionType(return_type, parameter_types.types, parameter_types.count, is_variadic);
     LLVMValueRef function     = LLVMGetOrInsertFunction(ctx->llvm_module, mangled_name.ptr, mangled_name.len, function_type);
 
     if (symbol->flags & AST_FLAG_INLINE) {
@@ -129,9 +114,7 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
 
     ctx->symbol_map[symbol_id] = function;
 
-    if (paramter_types_stack_allocation != parameter_types) {
-        lily_free(parameter_types);
-    }
+    lily_free(parameter_types.types);
 
     if (name_needs_free) {
         lily_free(mangled_name.ptr);
@@ -419,4 +402,81 @@ static LLVMValueRef codegen_intrinsic_function(CodegenCtx *ctx, const SymbolId i
     lily_free(full_name.ptr);
 
     return intrinsic;
+}
+
+/* 
+ *
+ * ===========================================
+ *
+ *           Lily Calling Conventions
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMParameters codegen_call_arguments(CodegenCtx *ctx, Symbol *symbol, u32 count) {
+    LLVMTypeRef *types = lily_alloc(sizeof(LLVMTypeRef) * count * 2);
+
+    u32 index = 0;
+
+    for (u32 i = 0; i < count; i += 1) {
+        SymbolId parameter_id = symbol->as.function_symbol.parameters[i];
+        assert(parameter_id != GLOBAL_SYMBOL_ID_NONE);
+
+        Symbol *parameter_symbol = &ctx->ws->global_symbol_table.symbols[parameter_id];
+        assert(parameter_symbol->kind == SYMBOL_PARAMETER);
+
+        TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
+
+        if (type_is_slice(ctx, parameter_type_id)) {
+            types[index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
+            types[index++] = type_to_llvm_type(ctx->ws->builtin_types.type_usize);
+        } else {
+            LLVMTypeRef type = type_to_llvm_type(parameter_type_id);
+
+            if (type_is_large(ctx, type)) {
+                types[index++] = LLVMPointerTypeInContext(ctx->llvm_ctx, 0);
+            } else {
+                types[index++] = type;
+            }
+        }
+    }
+
+    return (LLVMParameters) {
+        .types = types,
+        .count = index
+    };
+}
+
+/* 
+ *
+ * ===========================================
+ *
+ *           C Calling Conventions
+ *
+ * ===========================================
+ * 
+ */
+
+static LLVMParameters codegen_c_call_arguments(CodegenCtx *ctx, Symbol *symbol, u32 count) {
+    LLVMTypeRef *types = lily_alloc(sizeof(LLVMTypeRef) * count * 8);
+
+    u32 index = 0;
+
+    for (u32 i = 0; i < count; i += 1) {
+        SymbolId parameter_id = symbol->as.function_symbol.parameters[i];
+        assert(parameter_id != GLOBAL_SYMBOL_ID_NONE);
+
+        Symbol *parameter_symbol = &ctx->ws->global_symbol_table.symbols[parameter_id];
+        assert(parameter_symbol->kind == SYMBOL_PARAMETER);
+
+        TypeId parameter_type_id = parameter_symbol->as.parameter_symbol.type_id;
+
+        types[index++] = type_to_llvm_type(parameter_type_id);
+    }
+
+    return (LLVMParameters) {
+        .types = types,
+        .count = index
+    };
 }

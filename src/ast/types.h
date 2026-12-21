@@ -26,6 +26,7 @@ typedef enum : u16 {
     AST_FLAG_PACKED    = 1 << 6,
     AST_FLAG_CONSTANT  = 1 << 7,
     AST_FLAG_MUST_USE  = 1 << 8,
+    AST_FLAG_C_CALL    = 1 << 9,
 } AstFlag;
 
 /*

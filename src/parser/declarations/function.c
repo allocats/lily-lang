@@ -233,6 +233,11 @@ AstNodeId parse_function_declaration(Parser *p, AstNodeId id, StringId name) {
             break;
         }
 
+        case AST_C_CALL_DIRECTIVE: {
+            node->flags |= AST_FLAG_C_CALL;
+            break;
+        }
+
         case AST_FOREIGN_DIRECTIVE: {
             if (node->flags & AST_FLAG_INTRINSIC) {
                 diagnostic_add_token_span(

@@ -71,6 +71,7 @@ void local_string_interner_init(LocalStringInterner *interner, u8 id) {
     local_string_intern_cstr(interner, "packed");
     local_string_intern_cstr(interner, "align");
     local_string_intern_cstr(interner, "must_use");
+    local_string_intern_cstr(interner, "c_call");
     local_string_intern_cstr(interner, "foreign");
     local_string_intern_cstr(interner, "intrinsic");
     local_string_intern_cstr(interner, "noinline");

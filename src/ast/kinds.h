@@ -26,6 +26,7 @@
     X(AST_INLINE_DIRECTIVE)                 \
     X(AST_NOINLINE_DIRECTIVE)               \
     X(AST_MUST_USE_DIRECTIVE)               \
+    X(AST_C_CALL_DIRECTIVE)                 \
     X(AST_PACKED_DIRECTIVE)                 \
     X(AST_WORKSPACE_NO_OUTPUT_DIRECTIVE)    \
                                             \
