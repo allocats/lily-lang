@@ -60,7 +60,13 @@ i32 linker_run(Workspace *ws) {
     }
 
     for (u32 i = 0; i < ws->object_path_count; i++) {
-        args[arg_count++] = ws->object_paths[i].ptr;
+        str8 path = ws->object_paths[i];
+
+        if (!path.ptr || path.len == 0) {
+            continue;
+        }
+
+        args[arg_count++] = path.ptr;
     }
 
     args[arg_count++] = "-o";

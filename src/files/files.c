@@ -294,6 +294,12 @@ static void file_init(File *file, FileId id, str8 path, u32 path_hash, str8 buff
 
     file->buffer = buffer;
 
+    file->is_used = false;
+
+    file->imports.ids       = lily_alloc(sizeof(FileId) * 8); 
+    file->imports.count     = 0;
+    file->imports.capacity  = 8;
+
     u64 initial_token_capacity = NEXT_POWER_OF_TWO(buffer.len / 4);
 
     debug_log("Creating token array with %lu tokens, buffer.len=%u", initial_token_capacity, buffer.len);
@@ -308,6 +314,7 @@ inline void file_destroy(File *file) {
 
     lily_free(file->buffer.ptr);
     lily_free(file->path.ptr);
+    lily_free(file->imports.ids);
 
     token_array_destroy(&file->tokens);
     ast_destroy(&file->ast);
@@ -399,4 +406,15 @@ static str8 get_absolute_path(str8 path) {
     }
 
     return path;
+}
+
+void file_add_import(File *file, FileId id) {
+    if (file->imports.count >= file->imports.capacity) {
+        u64 size = file->imports.capacity * sizeof(FileId) * 2; 
+
+        file->imports.ids = lily_realloc(file->imports.ids, size);
+        file->imports.capacity *= 2;
+    }
+
+    file->imports.ids[file->imports.count++] = id;
 }

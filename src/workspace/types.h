@@ -131,7 +131,7 @@ typedef struct {
 
     /*
      *
-     * Flat array of the paths to the object files, it is either the thread count or file interner count
+     * Flat array of the paths to the object files
      *
      */
     str8 *object_paths;

@@ -3,6 +3,7 @@
 #include "diagnostics/diagnostics.h"
 #include "diagnostics/types.h"
 #include "driver/types.h"
+#include "files/files.h"
 #include "ids.h"
 #include "symbols/resolve/types.h"
 #include "symbols/table/global/table.h"
@@ -62,7 +63,12 @@ static void resolve_imports_for_file(Resolver *r) {
         } break;
 
         case AST_IMPORT_DECL: {
-            i = node->as.import_decl.import;
+            u32 directive_index = node->as.import_decl.import;
+            AstNode *directive = &r->ast->nodes[directive_index];
+
+            file_add_import(r->file, directive->as.import_directive.file_id);
+
+            i = directive_index; 
         } break;
 
         // TODO: Add this in another pass where we do #execute, or in parser or in the resolver?
@@ -80,12 +86,16 @@ static void resolve_include(Resolver *r, AstNode *node) {
     File *file = r->ws->file_interner.entries[node->as.include_directive.file_id];
 
     merge_scopes_for_includes(r, r->scope_id, file->scope_id);
+
+    file_add_import(r->file, file->id);
 }
 
 static void resolve_import_directive(Resolver *r, AstNode *node) {
     File *file = r->ws->file_interner.entries[node->as.import_directive.file_id];
 
     merge_scopes_for_imports(r, r->scope_id, file->scope_id, file->id);
+
+    file_add_import(r->file, file->id);
 }
 
 static void merge_scopes_for_includes(Resolver *r, ScopeId dest_id, ScopeId src_id) {

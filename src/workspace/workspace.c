@@ -48,6 +48,7 @@ static void lex_and_parse_workspace(Workspace *ws);
 static void register_top_level_symbols_for_workspace(Workspace *ws);
 static void dispatch_top_level_symbol_registration(void *arg);
 static void standard_library_map_init(Workspace *ws);
+static void build_import_graph(Workspace *ws);
 
 static void dispatch_add_source_file_to_workspace(void *arg);
 static void invalid_argument(const str8 arg);
@@ -250,6 +251,8 @@ void compile_workspace(Workspace *ws) {
     if (ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT) {
         return;
     }
+
+    build_import_graph(ws);
 
     /*
      *  ============================
@@ -623,4 +626,35 @@ static void invalid_file(const str8 arg) {
         "invalid lily file '%.*s'",
         STR8_FMT(arg)
     );
+}
+
+/*
+ *  =====================================
+ *
+ *       Import Graphing (Basic DCE)
+ *
+ *  =====================================
+ */
+static void build_imports_from(Workspace *ws, File *file);
+
+static void build_import_graph(Workspace *ws) {
+    Symbol *entrypoint = &ws->global_symbol_table.symbols[ws->entry_point_id];
+
+    File *entry_file = ws->file_interner.entries[entrypoint->file_id];
+
+    build_imports_from(ws, entry_file);
+}
+
+static void build_imports_from(Workspace *ws, File *file) {
+    if (file->is_used) {
+        return;
+    }
+
+    file->is_used = true;
+
+    for (u32 i = 0; i < file->imports.count; i += 1) {
+        File *import = ws->file_interner.entries[file->imports.ids[i]];
+
+        build_imports_from(ws, import);
+    }
 }

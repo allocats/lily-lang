@@ -118,7 +118,9 @@ bool codegen(Workspace *ws) {
 
         File *file = ws->file_interner.entries[i];
 
-        threadpool_add_task(&driver.thread_pool, dispatch_codegen_file, file);
+        if (file->is_used) {
+            threadpool_add_task(&driver.thread_pool, dispatch_codegen_file, file);
+        }
     }
 
     threadpool_wait(&driver.thread_pool);

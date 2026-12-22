@@ -28,6 +28,12 @@ typedef enum {
 } FileStage;
 
 typedef struct {
+    FileId *ids;
+    u32 count;
+    u32 capacity;
+} FileImports;
+
+typedef struct {
     FileId id;
     u32 hash;
 } FileBucket;
@@ -37,6 +43,9 @@ typedef struct {
     FileId id;
 
     FileLibrary library;
+
+    FileImports imports;
+    bool is_used;
 
     _Atomic(FileStage) stage;
 
