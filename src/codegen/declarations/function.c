@@ -4,6 +4,7 @@
 #include "codegen/statements/statements.h"
 #include "codegen/types.h"
 #include "codegen/types/types.h"
+#include "codegen/utils/utils.h"
 #include "diagnostics/diagnostics.h"
 #include "ids.h"
 #include "symbols/symbol/kinds.h"
@@ -224,9 +225,6 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, AstNode *node) {
     }
 
     if (is_variadic) {
-        // Set the builder to the stack allocations block
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
-
         LLVMTypeRef types[4] = {
             LLVMInt32TypeInContext(ctx->llvm_ctx),
             LLVMInt32TypeInContext(ctx->llvm_ctx),
@@ -234,14 +232,10 @@ LLVMValueRef codegen_function(CodegenCtx *ctx, AstNode *node) {
             LLVMPointerTypeInContext(ctx->llvm_ctx, 0),
         };
 
-        LLVMTypeRef ap_type     = LLVMStructTypeInContext(ctx->llvm_ctx, types, 4, false);
-        LLVMValueRef ap_address = LLVMBuildAlloca(ctx->llvm_builder, ap_type, "ap");
-        LLVMSetAlignment(ap_address, 16);
+        LLVMTypeRef  ap_type    = LLVMStructTypeInContext(ctx->llvm_ctx, types, 4, false);
+        LLVMValueRef ap_address = codegen_alloca(ctx, ap_type, "ap");
 
         ctx->llvm_ap_address = ap_address;
-
-        // Reset the builder back to the current block
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
 
         const u32 intrinsic_id = LLVMLookupIntrinsicID("llvm.va_start", sizeof("llvm.va_start") - 1);
         assert(intrinsic_id != 0);

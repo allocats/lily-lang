@@ -8,7 +8,6 @@
 #include <assert.h>
 #include <llvm-c/Core.h>
 #include <llvm-c/Types.h>
-#include <stdio.h>
 
 LLVMValueRef codegen_global_variable(CodegenCtx *ctx, AstNode *node) {
     assert(node->kind == AST_VARIABLE_DECL);

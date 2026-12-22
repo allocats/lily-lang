@@ -6,6 +6,7 @@
 #include "codegen/declarations/intrinsics/types.h"
 #include "codegen/types.h"
 #include "codegen/types/types.h"
+#include "codegen/utils/utils.h"
 #include "ids.h"
 #include "symbols/resolve/expressions/types.h"
 #include "symbols/symbol/kinds.h"
@@ -142,14 +143,7 @@ static LLVMValueRef codegen_lvalue(CodegenCtx *ctx, AstNode *node) {
     case AST_ARRAY_LITERAL: {
         LLVMTypeRef type = type_to_llvm_type(node->resolved_type_id);
 
-        // ==== allocate slot for literal ====
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
-
-        LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, type, "");
-        LLVMSetAlignment(address, LLVMABIAlignmentOfType(ctx->llvm_data_target, type));
-
-        // ==== return the block back ====
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+        LLVMValueRef address = codegen_alloca(ctx, type, "");
 
         LLVMValueRef literal = codegen_expression(ctx, node);
 
@@ -863,13 +857,7 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node) {
             u64 struct_alignment = LLVMABIAlignmentOfType(ctx->llvm_data_target, struct_type);
             u64 struct_size      = LLVMABISizeOfType(ctx->llvm_data_target, struct_type);
 
-            // ==== allocate slot for literal ====
-            LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
-
-            LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, struct_type, "");
-            LLVMSetAlignment(address, struct_alignment);
-
-            LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+            LLVMValueRef address = codegen_alloca(ctx, struct_type, "");
 
             // ==== zero initialize the struct literal ====
             LLVMValueRef zero      = LLVMConstInt(LLVMInt8TypeInContext(ctx->llvm_ctx), 0, 0);
@@ -954,15 +942,7 @@ static LLVMValueRef codegen_struct_literal(CodegenCtx *ctx, AstNode *node) {
             return LLVMConstNull(union_type);
         }
 
-        // ===== Move builder to the declarations block =====
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
-
-        // ===== Allocate slot for the union literal =====
-        LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, union_type, "");
-        LLVMSetAlignment(address, union_type_alignment);
-
-        // ===== Reposition builder back to the function block =====
-        LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
+        LLVMValueRef address = codegen_alloca(ctx, union_type, "");
 
         // ===== zero initialise the whole byte array =====
         if (union_is_large) {
@@ -1787,12 +1767,16 @@ LLVMValueRef codegen_implicit_cast(CodegenCtx *ctx, AstNode *node, TypeId to, LL
     }
 
     case TYPE_CONVERSION_TO_ANY: {
-        LLVMValueRef data    = codegen_lvalue(ctx, node);
+        LLVMValueRef address = codegen_alloca(ctx, type, ""); // will figure this out in rewrite
+
+        LLVMValueRef value = codegen_expression(ctx, node);
+        LLVMBuildStore(ctx->llvm_builder, value, address);
+
         LLVMValueRef type_id = LLVMConstInt(LLVMInt32TypeInContext(ctx->llvm_ctx), node->resolved_type_id, 0);
 
         LLVMValueRef any = LLVMGetPoison(type_to_llvm_type(ctx->ws->builtin_types.type_any));
 
-        any = LLVMBuildInsertValue(ctx->llvm_builder, any, data, 0, "any.data");
+        any = LLVMBuildInsertValue(ctx->llvm_builder, any, address, 0, "any.data");
         any = LLVMBuildInsertValue(ctx->llvm_builder, any, type_id, 1, "any.type_id");
 
         return any;

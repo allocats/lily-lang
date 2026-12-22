@@ -30,7 +30,8 @@ reflect :: fn(arg: any) {
 }
 
 main :: fn() {
-    reflect(1);
+    reflect(-6);
+    reflect(7);
     reflect(1.5);
     reflect(false);
 }

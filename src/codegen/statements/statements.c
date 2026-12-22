@@ -5,6 +5,7 @@
 #include "codegen/expressions/expressions.h"
 #include "codegen/types.h"
 #include "codegen/types/types.h"
+#include "codegen/utils/utils.h"
 #include "ids.h"
 #include "utils/macros.h"
 #include "utils/types.h"
@@ -251,16 +252,9 @@ static bool codegen_variable_declaration(CodegenCtx *ctx, AstNode *node) {
         return true;
     }
 
-    // Move builder to the declarations block
-    LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->declarations_block);
-
-    LLVMValueRef address = LLVMBuildAlloca(ctx->llvm_builder, type, "");
-    LLVMSetAlignment(address, alignment);
+    LLVMValueRef address = codegen_alloca(ctx, type, "");
 
     ctx->symbol_map[node->resolved_symbol_id] = address;
-
-    // Reposition builder back to the function block
-    LLVMPositionBuilderAtEnd(ctx->llvm_builder, ctx->current_block);
 
     if (node->as.variable_decl.init_expr != AST_NODE_ID_NONE) {
         AstNodeId expression_id  = node->as.variable_decl.init_expr;
