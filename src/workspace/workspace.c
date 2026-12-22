@@ -230,7 +230,10 @@ void compile_workspace(Workspace *ws) {
      * first pass
      *
      */
-    resolve_imports(ws);
+    if (!resolve_imports(ws)) {
+        timer_end(&ws->frontend_timer);
+        return;
+    }
 
     /*
      *

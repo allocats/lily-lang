@@ -408,7 +408,15 @@ static str8 get_absolute_path(str8 path) {
     return path;
 }
 
-void file_add_import(File *file, FileId id) {
+bool file_add_import(File *file, FileId id) {
+    for (u32 i = 0; i < file->imports.count; i += 1) {
+        FileId import = file->imports.ids[i]; 
+
+        if (import == id) {
+            return false;
+        }
+    }
+
     if (file->imports.count >= file->imports.capacity) {
         u64 size = file->imports.capacity * sizeof(FileId) * 2; 
 
@@ -417,4 +425,6 @@ void file_add_import(File *file, FileId id) {
     }
 
     file->imports.ids[file->imports.count++] = id;
+
+    return true;
 }

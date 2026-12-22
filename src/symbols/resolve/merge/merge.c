@@ -14,9 +14,9 @@
 extern Driver driver;
 extern thread_local ThreadContext thread_context;
 
-static void resolve_imports_for_file(Resolver *r);
-static void resolve_include(Resolver *r, AstNode *node);
-static void resolve_import_directive(Resolver *r, AstNode *node);
+static bool resolve_imports_for_file(Resolver *r);
+static bool resolve_include(Resolver *r, AstNode *node);
+static bool resolve_import_directive(Resolver *r, AstNode *node);
 
 static void merge_scopes_for_includes(Resolver *r, ScopeId dest_id, ScopeId src_id);
 static void merge_scopes_for_imports(Resolver *r, ScopeId dest_id, ScopeId src_id, FileId src_file_id);
@@ -30,12 +30,14 @@ static void error_symbol_redefined(Resolver *r, SymbolId original_id, SymbolId r
  * The first pass after registering top level symbols
  *
  */
-void resolve_imports(Workspace *ws) {
+bool resolve_imports(Workspace *ws) {
     Resolver r = {
         .scope_id     = COMPILER_SCOPE_ID,
         .symbol_table = &ws->global_symbol_table,
         .ws           = ws
     };
+
+    bool result = true;
 
     for (u32 i = 0; i < ws->file_interner.count; i += 1) {
         File *file = ws->file_interner.entries[i];
@@ -43,11 +45,15 @@ void resolve_imports(Workspace *ws) {
         r.file = file;
         r.ast  = &file->ast;
 
-        resolve_imports_for_file(&r);
+        if (!resolve_imports_for_file(&r)) {
+            result = false;
+        }
     }
+
+    return result;
 }
 
-static void resolve_imports_for_file(Resolver *r) {
+static bool resolve_imports_for_file(Resolver *r) {
     r->scope_id = r->file->scope_id;
 
     for (u32 i = 0; i < r->ast->count; i += 1) {
@@ -55,18 +61,33 @@ static void resolve_imports_for_file(Resolver *r) {
 
         switch (node->kind) {
         case AST_INCLUDE_DIRECTIVE: {
-            resolve_include(r, node);
+            if (!resolve_include(r, node)) {
+                return false;
+            }
         } break;
 
         case AST_IMPORT_DIRECTIVE: {
-            resolve_import_directive(r, node);
+            if (!resolve_import_directive(r, node)) {
+                return false;
+            }
         } break;
 
         case AST_IMPORT_DECL: {
             u32 directive_index = node->as.import_decl.import;
             AstNode *directive = &r->ast->nodes[directive_index];
 
-            file_add_import(r->file, directive->as.import_directive.file_id);
+            if (!file_add_import(r->file, directive->as.import_directive.file_id)) {
+                diagnostic_add_token_span(
+                    &driver.global_diagnostic_engine,
+                    r->file,
+                    DIAG_ERROR,
+                    node->tokens,
+                    "module is already imported!",
+                    "remove this #import"
+                );
+
+                return false;
+            }
 
             i = directive_index; 
         } break;
@@ -80,22 +101,50 @@ static void resolve_imports_for_file(Resolver *r) {
             continue;
         }
     }
+
+    return true;
 }
 
-static void resolve_include(Resolver *r, AstNode *node) {
+static bool resolve_include(Resolver *r, AstNode *node) {
     File *file = r->ws->file_interner.entries[node->as.include_directive.file_id];
 
     merge_scopes_for_includes(r, r->scope_id, file->scope_id);
 
-    file_add_import(r->file, file->id);
+    if (!file_add_import(r->file, file->id)) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            node->tokens,
+            "file is already included!",
+            "remove this #include"
+        );
+
+        return false;
+    }
+
+    return true;
 }
 
-static void resolve_import_directive(Resolver *r, AstNode *node) {
+static bool resolve_import_directive(Resolver *r, AstNode *node) {
     File *file = r->ws->file_interner.entries[node->as.import_directive.file_id];
 
     merge_scopes_for_imports(r, r->scope_id, file->scope_id, file->id);
 
-    file_add_import(r->file, file->id);
+    if (!file_add_import(r->file, file->id)) {
+        diagnostic_add_token_span(
+            &driver.global_diagnostic_engine,
+            r->file,
+            DIAG_ERROR,
+            node->tokens,
+            "module is already imported!",
+            "remove this #import"
+        );
+
+        return false;
+    }
+
+    return true;
 }
 
 static void merge_scopes_for_includes(Resolver *r, ScopeId dest_id, ScopeId src_id) {

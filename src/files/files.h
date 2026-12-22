@@ -9,6 +9,6 @@ void file_interner_destroy(FileInterner *interner);
 FileId file_intern(FileInterner *interner, str8 path);
 FileId file_lookup(FileInterner *interner, str8 path);
 
-void file_add_import(File *file, FileId id);
+bool file_add_import(File *file, FileId id);
 
 #endif // !LILY_FILES_H
