@@ -178,7 +178,7 @@ static bool codegen_file(const File *file) {
 
     if (ctx->verify_llvm_ir) {
         if (LLVMVerifyModule(ctx->llvm_module, LLVMReturnStatusAction, &msg) != 0) {
-            diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "LLVM: %s", msg);
+            diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "[LLVM] %s", msg);
             LLVMDisposeModule(ctx->llvm_module);
             LLVMDisposeMessage(msg);
             return false;
@@ -202,7 +202,7 @@ static bool codegen_file(const File *file) {
 
     if (error != null) {
         msg = LLVMGetErrorMessage(error);
-        diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "LLVM: %s\n", msg);
+        diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "[LLVM] %s\n", msg);
 
         LLVMDisposeModule(ctx->llvm_module);
         LLVMDisposeErrorMessage(msg);
@@ -225,7 +225,7 @@ static bool codegen_file(const File *file) {
     };
 
     if (LLVMTargetMachineEmitToFile(ctx->llvm_target_machine, ctx->llvm_module, path, LLVMObjectFile, &msg) != 0) {
-        diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "LLVM: %s\n", msg);
+        diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "[LLVM] %s\n", msg);
 
         LLVMDisposeModule(ctx->llvm_module);
         LLVMDisposeMessage(msg);
@@ -236,29 +236,16 @@ static bool codegen_file(const File *file) {
     if (ctx->emit_llvm_ir) {
         snprintf(path, sizeof(path), "file_%u.ll", ctx->file->id);
 
-        char *ir = LLVMPrintModuleToString(ctx->llvm_module);
-
-        FILE *fp = fopen(path, "w+");
-
-        if (!fp) {
-            diagnostic_add_generic(
-                thread_context.diagnostic_engine,
-                DIAG_ERROR,
-                "LLVM: Unable to dump LLVM IR to %s",
-                path
-            );
+        if (LLVMPrintModuleToFile(ctx->llvm_module, path, &msg) != 0) {
+            diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_ERROR, "[LLVM] %s\n", msg);
 
             LLVMDisposeModule(ctx->llvm_module);
-            LLVMDisposeMessage(ir);
+            LLVMDisposeMessage(msg);
 
             return false;
         }
 
-        fprintf(stdout, "Emitted LLVM IR to %s (%.*s)\n", path, STR8_FMT(ctx->file->path));
-        fprintf(fp, "%s", ir);
-
-        fclose(fp);
-        LLVMDisposeMessage(ir);
+        diagnostic_add_generic(thread_context.diagnostic_engine, DIAG_NOTE, "[LLVM] Emitted LLVM IR: %s", path);
     }
 
     LLVMDisposeModule(ctx->llvm_module);
@@ -342,7 +329,7 @@ static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_dir
     ctx->llvm_target          = null;
 
     if (LLVMGetTargetFromTriple(ctx->llvm_host_triple_str, &ctx->llvm_target, &msg) != 0) {
-        diagnostic_add_generic(&driver.global_diagnostic_engine, DIAG_ERROR, "LLVM: %s", msg);
+        diagnostic_add_generic(&driver.global_diagnostic_engine, DIAG_ERROR, "[LLVM] %s", msg);
         LLVMDisposeMessage(msg);
 
         result = false;
