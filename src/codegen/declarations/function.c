@@ -11,7 +11,9 @@
 #include "symbols/symbol/types.h"
 #include "threadpool/types.h"
 #include "utils/macros.h"
+#include "utils/types.h"
 #include "utils/wrappers.h"
+#include "workspace/types.h"
 
 #include <assert.h>
 #include <llvm-c/Target.h>
@@ -33,6 +35,9 @@ static LLVMParameters codegen_call_arguments(CodegenCtx *ctx, Symbol *symbol, u3
 
 // ========= C Calling Convention =========
 static LLVMParameters codegen_c_call_arguments(CodegenCtx *ctx, Symbol *symbol, u32 count);
+
+// ========= LLVM Function Attribute =========
+static void add_attribute_to_function(CodegenCtx *ctx, LLVMValueRef function, str8 name);
 
 /* 
  *
@@ -99,18 +104,16 @@ LLVMValueRef codegen_function_signature(CodegenCtx *ctx, SymbolId symbol_id) {
     LLVMValueRef function     = LLVMGetOrInsertFunction(ctx->llvm_module, mangled_name.ptr, mangled_name.len, function_type);
 
     if (symbol->flags & AST_FLAG_INLINE) {
-        u32 attribute_index = LLVMGetEnumAttributeKindForName("alwaysinline", 12);
-        assert(attribute_index != 0);
-
-        LLVMAttributeRef attribute = LLVMCreateEnumAttribute(ctx->llvm_ctx, attribute_index, 0);
-        LLVMAddAttributeAtIndex(function, LLVMAttributeFunctionIndex, attribute);
-
+        add_attribute_to_function(ctx, function, STR8_FROM_CSTR("alwaysinline"));
     } else if (symbol->flags & AST_FLAG_NOINLINE) {
-        u32 attribute_index = LLVMGetEnumAttributeKindForName("noinline", 8);
-        assert(attribute_index != 0);
+        add_attribute_to_function(ctx, function, STR8_FROM_CSTR("noinline"));
+    }
 
-        LLVMAttributeRef attribute = LLVMCreateEnumAttribute(ctx->llvm_ctx, attribute_index, 0);
-        LLVMAddAttributeAtIndex(function, LLVMAttributeFunctionIndex, attribute);
+    if (ctx->ws->options.optimisation_level == OPT_LEVEL_COMPACT) {
+        add_attribute_to_function(ctx, function, STR8_FROM_CSTR("optsize"));
+    } else if (ctx->ws->options.optimisation_level == OPT_LEVEL_TINY) {
+        add_attribute_to_function(ctx, function, STR8_FROM_CSTR("minsize"));
+        add_attribute_to_function(ctx, function, STR8_FROM_CSTR("optsize"));
     }
 
     ctx->symbol_map[symbol_id] = function;
@@ -473,4 +476,12 @@ static LLVMParameters codegen_c_call_arguments(CodegenCtx *ctx, Symbol *symbol, 
         .types = types,
         .count = index
     };
+}
+
+static void add_attribute_to_function(CodegenCtx *ctx, LLVMValueRef function, str8 name) {
+    u32 attribute_index = LLVMGetEnumAttributeKindForName(name.ptr, name.len);
+    assert(attribute_index != 0);
+
+    LLVMAttributeRef attribute = LLVMCreateEnumAttribute(ctx->llvm_ctx, attribute_index, 0);
+    LLVMAddAttributeAtIndex(function, LLVMAttributeFunctionIndex, attribute);
 }

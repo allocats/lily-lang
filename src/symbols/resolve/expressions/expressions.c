@@ -27,6 +27,7 @@
 #include "types/entries/kinds.h"
 #include "types/table/table.h"
 #include "utils/macros.h"
+#include "workspace/flags.h"
 #include "workspace/types.h"
 
 #include <assert.h>
@@ -755,7 +756,7 @@ static TypeId resolve_function_call(Resolver *r, AstNode *node, TypeId expected_
     }
 
     if (callee_symbol->name_id == global_string_intern_cstr(r->interner, "assert")) {
-        if (r->ws->options.optimisation_level & OPT_RELEASE) {
+        if (r->ws->options.flags & WORKSPACE_FLAG_NO_ASSERTS) {
             node->kind = AST_NO_OP;
 
             return r->builtin_types->type_void;

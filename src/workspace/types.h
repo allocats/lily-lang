@@ -55,8 +55,16 @@ typedef enum {
 } TargetOS;
 
 typedef enum {
-    OPT_NONE = 1,
-    OPT_RELEASE,
+    ARCH_AMD64,
+} TargetArchitecture;
+
+typedef enum {
+    OPT_LEVEL_NONE = 0,
+    OPT_LEVEL_LIGHT,
+    OPT_LEVEL_DEFAULT,
+    OPT_LEVEL_AGGRESSIVE,
+    OPT_LEVEL_COMPACT,
+    OPT_LEVEL_TINY,
 } OptimisationLevel;
 
 /*
@@ -72,7 +80,8 @@ typedef struct {
 
     OptimisationLevel optimisation_level;
 
-    TargetOS target_os;
+    TargetOS           target_os;
+    TargetArchitecture target_arch;
 
     str8 build_directory;
 

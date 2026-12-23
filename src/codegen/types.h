@@ -195,7 +195,6 @@ typedef struct {
      */
     File *file;
 
-    bool is_release_mode;
     bool emit_llvm_ir;
     bool verify_llvm_ir;
 

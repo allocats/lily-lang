@@ -53,6 +53,7 @@ static void build_import_graph(Workspace *ws);
 static void dispatch_add_source_file_to_workspace(void *arg);
 static void invalid_argument(const str8 arg);
 static void invalid_file(const str8 arg);
+static void opt_level_already_set(const str8 arg);
 
 typedef struct {
     Workspace *ws;
@@ -83,8 +84,9 @@ void workspace_init(Workspace *ws, WorkspaceId id, const str8 name) {
     ws->type_table_id  = GLOBAL_SYMBOL_ID_NONE;
 
     ws->options = (WorkspaceBuildOptions){
-        .optimisation_level = OPT_NONE,
+        .optimisation_level = OPT_LEVEL_NONE,
         .target_os          = OS_LINUX,
+        .target_arch        = ARCH_AMD64,
         .build_directory    = STR8_FROM_CSTR("./.build"),
         .output_directory   = STR8_FROM_CSTR(""),
         .output_name        = STR8_FROM_CSTR("main"),
@@ -505,10 +507,19 @@ CliResult workspace_parse_command_line_arguments(Workspace *ws, const str8 *args
 
     const StringId emit_ir_id   = local_string_intern_cstr(interner, "-emit-ir");
     const StringId verify_ir_id = local_string_intern_cstr(interner, "-verify-ir");
-    const StringId release_id   = local_string_intern_cstr(interner, "-release");
     const StringId static_id    = local_string_intern_cstr(interner, "-static");
     const StringId help_id      = local_string_intern_cstr(interner, "-help");
     const StringId version_id   = local_string_intern_cstr(interner, "-version");
+
+    const StringId no_asserts_id = local_string_intern_cstr(interner, "-no-asserts");
+
+    // optimisations
+    const StringId O0_id   = local_string_intern_cstr(interner, "-o:none");
+    const StringId O1_id   = local_string_intern_cstr(interner, "-o:light");
+    const StringId O2_id   = local_string_intern_cstr(interner, "-o:default");
+    const StringId O3_id   = local_string_intern_cstr(interner, "-o:aggressive");
+    const StringId Os_id   = local_string_intern_cstr(interner, "-o:compact");
+    const StringId Oz_id   = local_string_intern_cstr(interner, "-o:tiny");
 
     CliResult result = CLI_OK;
 
@@ -532,9 +543,56 @@ CliResult workspace_parse_command_line_arguments(Workspace *ws, const str8 *args
             } else if (id == verify_ir_id) {
                 ws->options.flags |= WORKSPACE_FLAG_VERIFY_IR;
                 continue;
-            } else if (id == release_id) {
-                ws->options.flags |= WORKSPACE_FLAG_RELEASE_MODE;
-                ws->options.optimisation_level = OPT_RELEASE;
+            } else if (id == no_asserts_id) {
+                ws->options.flags |= WORKSPACE_FLAG_NO_ASSERTS;
+                continue;
+            } else if (id == O0_id) {
+                ws->options.optimisation_level = OPT_LEVEL_NONE;
+                continue;
+            } else if (id == O1_id) {
+                if (ws->options.optimisation_level != OPT_LEVEL_NONE) {
+                    opt_level_already_set(arg);
+                    result = CLI_ERROR;
+                    continue;
+                }
+
+                ws->options.optimisation_level = OPT_LEVEL_LIGHT;
+                continue;
+            } else if (id == O2_id) {
+                if (ws->options.optimisation_level != OPT_LEVEL_NONE) {
+                    opt_level_already_set(arg);
+                    result = CLI_ERROR;
+                    continue;
+                }
+
+                ws->options.optimisation_level = OPT_LEVEL_DEFAULT;
+                continue;
+            } else if (id == O3_id) {
+                if (ws->options.optimisation_level != OPT_LEVEL_NONE) {
+                    opt_level_already_set(arg);
+                    result = CLI_ERROR;
+                    continue;
+                }
+
+                ws->options.optimisation_level = OPT_LEVEL_AGGRESSIVE;
+                continue;
+            } else if (id == Os_id) {
+                if (ws->options.optimisation_level != OPT_LEVEL_NONE) {
+                    opt_level_already_set(arg);
+                    result = CLI_ERROR;
+                    continue;
+                }
+
+                ws->options.optimisation_level = OPT_LEVEL_COMPACT;
+                continue;
+            } else if (id == Oz_id) {
+                if (ws->options.optimisation_level != OPT_LEVEL_NONE) {
+                    opt_level_already_set(arg);
+                    result = CLI_ERROR;
+                    continue;
+                }
+
+                ws->options.optimisation_level = OPT_LEVEL_TINY;
                 continue;
             } else if (id == static_id) {
                 ws->options.flags |= WORKSPACE_FLAG_STATIC_BUILD;
@@ -627,6 +685,15 @@ static void invalid_file(const str8 arg) {
         &driver.global_diagnostic_engine,
         DIAG_ERROR,
         "invalid lily file '%.*s'",
+        STR8_FMT(arg)
+    );
+}
+
+static void opt_level_already_set(const str8 arg) {
+    diagnostic_add_generic(
+        &driver.global_diagnostic_engine,
+        DIAG_ERROR,
+        "sptimisation level is already set! cannot set '%.*s'",
         STR8_FMT(arg)
     );
 }

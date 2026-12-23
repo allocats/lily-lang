@@ -47,6 +47,10 @@ static bool codegen_file(const File *file);
 static bool codegen_ast(CodegenCtx *ctx);
 static bool codegen_node(CodegenCtx *ctx, AstNode *node);
 
+// ====== optimisation levels ======
+static char *get_optimisation_passes(OptimisationLevel level);
+static LLVMCodeGenOptLevel get_codegen_optimisation_level(OptimisationLevel level);
+
 bool codegen(Workspace *ws) {
     assert(!(ws->options.flags & WORKSPACE_FLAG_NO_OUTPUT));
 
@@ -193,9 +197,11 @@ static bool codegen_file(const File *file) {
      *
      */
 
+    const char *passes = get_optimisation_passes(ctx->ws->options.optimisation_level);
+
     LLVMErrorRef error = LLVMRunPasses(
         ctx->llvm_module,
-        ctx->is_release_mode ? "default<O2>" : "default<O0>",
+        passes,
         ctx->llvm_target_machine,
         ctx->llvm_pass_builder_options
     );
@@ -276,7 +282,6 @@ static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_dir
 
     bool result = true;
 
-    ctx->is_release_mode = ws->options.flags & WORKSPACE_FLAG_RELEASE_MODE;
     ctx->verify_llvm_ir  = ws->options.flags & WORKSPACE_FLAG_VERIFY_IR;
     ctx->emit_llvm_ir    = ws->options.flags & WORKSPACE_FLAG_EMIT_IR;
     ctx->build_directory = build_directory;
@@ -338,12 +343,14 @@ static bool codegen_context_init(CodegenCtx *ctx, Workspace *ws, char *build_dir
     char *cpu          = LLVMGetHostCPUName();
     char *cpu_features = LLVMGetHostCPUFeatures();
 
+    LLVMCodeGenOptLevel opt_level = get_codegen_optimisation_level(ctx->ws->options.optimisation_level);
+
     ctx->llvm_target_machine = LLVMCreateTargetMachine(
         ctx->llvm_target,
         ctx->llvm_host_triple_str,
         cpu,
         cpu_features,
-        ctx->is_release_mode ? LLVMCodeGenLevelDefault : LLVMCodeGenLevelNone,
+        opt_level,
         LLVMRelocPIC,
         LLVMCodeModelDefault
     );
@@ -403,5 +410,37 @@ static bool codegen_node(CodegenCtx *ctx, AstNode *node) {
 
     default:
         return true;
+    }
+}
+
+static char *get_optimisation_passes(OptimisationLevel level) {
+    switch (level) {
+    case OPT_LEVEL_NONE:
+        return "default<O0>";
+
+    case OPT_LEVEL_LIGHT:
+        return "default<O1>";
+
+    case OPT_LEVEL_AGGRESSIVE:
+        return "default<O3>";
+
+    default:
+        return "default<O2>";
+    }
+}
+
+static LLVMCodeGenOptLevel get_codegen_optimisation_level(OptimisationLevel level) {
+    switch (level) {
+    case OPT_LEVEL_NONE:
+        return LLVMCodeGenLevelNone;
+
+    case OPT_LEVEL_LIGHT:
+        return LLVMCodeGenLevelLess;
+
+    case OPT_LEVEL_AGGRESSIVE:
+        return LLVMCodeGenLevelAggressive;
+
+    default:
+        return LLVMCodeGenLevelDefault;
     }
 }
