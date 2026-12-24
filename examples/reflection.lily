@@ -6,20 +6,20 @@ reflect :: fn(arg: any) {
 
     if type_info.kind == TypeInfoKind.Integer {
         if type_info.variant.integer.signed {
-            value := cast(*i64) arg.data;
+            value := cast(^i64) arg.data;
 
             println("%ld", *value);
         } else {
-            value := cast(*u64) arg.data;
+            value := cast(^u64) arg.data;
 
             println("%lu", *value);
         }
     } else if type_info.kind == TypeInfoKind.Floating {
-        value := cast(*f64) arg.data;
+        value := cast(^f64) arg.data;
 
         println("%lf", *value);
     } else if type_info.kind == TypeInfoKind.Boolean {
-        value := cast(*bool) arg.data;
+        value := cast(^bool) arg.data;
 
         if *value == true {
             println("true");

@@ -13,30 +13,30 @@ ldiv_t  :: struct { quot: i64; rem: i64; }
 lldiv_t :: struct { quot: i64; rem: i64; }
 
 // 1. Memory management
-aligned_alloc :: fn(alignment: usize, size: usize) -> *void #must_use #foreign;
-calloc        :: fn(count: usize, size: usize) -> *void #must_use #foreign;
-malloc        :: fn(size: usize) -> *void #must_use #foreign;
-realloc       :: fn(ptr: *void, new_size: usize) -> *void #must_use #foreign;
-free          :: fn(ptr: *void) #foreign;
+aligned_alloc :: fn(alignment: usize, size: usize) -> ^void #must_use #foreign;
+calloc        :: fn(count: usize, size: usize) -> ^void #must_use #foreign;
+malloc        :: fn(size: usize) -> ^void #must_use #foreign;
+realloc       :: fn(ptr: ^void, new_size: usize) -> ^void #must_use #foreign;
+free          :: fn(ptr: ^void) #foreign;
 
 // 2. Environment
 abort      :: fn() #foreign;
 exit       :: fn(status: i32) #foreign;
-getenv     :: fn(name: *u8) -> *u8 #foreign;
-system     :: fn(str: *u8) -> i32 #foreign;
+getenv     :: fn(name: ^u8) -> ^u8 #foreign;
+system     :: fn(str: ^u8) -> i32 #foreign;
 quick_exit :: fn(status: i32) #foreign;
 
 // 3. Conversions
-atof     :: fn(ptr: *u8) -> f64 #foreign;
-atoi     :: fn(ptr: *u8) -> i32 #foreign;
-atol     :: fn(ptr: *u8) -> i64 #foreign;
-atoll    :: fn(ptr: *u8) -> i64 #foreign; 
-strtod   :: fn(ptr: *u8, endptr: **u8) -> f64 #foreign;
-strtof   :: fn(ptr: *u8, endptr: **u8) -> f32 #foreign;
-strtol   :: fn(ptr: *u8, endptr: **u8, base: i32) -> i64 #foreign;
-strtoll  :: fn(ptr: *u8, endptr: **u8, base: i32) -> i64 #foreign;
-strtoul  :: fn(ptr: *u8, endptr: **u8, base: i32) -> u64 #foreign;
-strtoull :: fn(ptr: *u8, endptr: **u8, base: i32) -> u64 #foreign;
+atof     :: fn(ptr: ^u8) -> f64 #foreign;
+atoi     :: fn(ptr: ^u8) -> i32 #foreign;
+atol     :: fn(ptr: ^u8) -> i64 #foreign;
+atoll    :: fn(ptr: ^u8) -> i64 #foreign; 
+strtod   :: fn(ptr: ^u8, endptr: ^^u8) -> f64 #foreign;
+strtof   :: fn(ptr: ^u8, endptr: ^^u8) -> f32 #foreign;
+strtol   :: fn(ptr: ^u8, endptr: ^^u8, base: i32) -> i64 #foreign;
+strtoll  :: fn(ptr: ^u8, endptr: ^^u8, base: i32) -> i64 #foreign;
+strtoul  :: fn(ptr: ^u8, endptr: ^^u8, base: i32) -> u64 #foreign;
+strtoull :: fn(ptr: ^u8, endptr: ^^u8, base: i32) -> u64 #foreign;
 
 // 4. Integer Arithmetic
 abs   :: fn(value: i32) -> i32 #foreign;

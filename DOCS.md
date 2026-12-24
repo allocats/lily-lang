@@ -60,17 +60,17 @@ Example
 
 ```
 my_i32: i32; // builtin primitive
-my_ptr: *i32; // pointer
-my_other_ptr: *****i32; // pointers can point to pointers
+my_ptr: ^i32; // pointer
+my_other_ptr: ^^^^^i32; // pointers can point to pointers
 my_nominal: MyStruct; // variables using primitives, structs, unions and enums as their types are declared like this
-my_fn: fn(i32, i32) -> *i32; // function type
+my_fn: fn(i32, i32) -> ^i32; // function type
 my_array: [120]i32; // array, the size expression can be any compile time expression (this includes function calls!)
 my_slice: []i32 = my_array[0:120]; // slice 
 ```
 
 #### Builtins
 
-- `void` - Represents nothing and can only be used in function return types or as a generic pointer (`*void`)
+- `void` - Represents nothing and can only be used in function return types or as a generic pointer (`^void`)
 - `bool` - Represents boolean values, and maps to an `i8` under the hood
 - `char` - Represents an ASCII value, and is a byte under the hood
 
@@ -393,7 +393,7 @@ A struct field cannot be of the struct itself, but it can be a pointer to the sa
 ```
 MyStruct :: struct {
     x: MyStruct;  // Error! This is not allowed
-    y: *MyStruct; // Correct! This is allowed thanks to indirection
+    y: ^MyStruct; // Correct! This is allowed thanks to indirection
 }
 ```
 
@@ -408,7 +408,7 @@ Point :: struct {
 
 main :: fn() {
     // Allocate the struct
-    point: *Point = alloc(size_of(Point));
+    point: ^Point = alloc(size_of(Point));
 
     point.x = 6; // Auto dereferencing
     point.y = 9; // Auto dereferencing

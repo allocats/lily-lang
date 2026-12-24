@@ -44,12 +44,6 @@ AstNodeId parse_type_expression(Parser *p) {
         parser_advance(p);
     }
 
-    // if (parser_check(p, TOK_KW_FOREIGN)) {
-    //     flags |= AST_FLAG_FOREIGN;
-    //
-    //     parser_advance(p);
-    // }
-
     TypeModifier modifiers[type_modifier_max];
     u32 modifier_count = 0;
 
@@ -57,6 +51,22 @@ AstNodeId parse_type_expression(Parser *p) {
         Token token = parser_peek(p);
 
         if (token.kind == TOK_STAR) {
+            diagnostic_add_token(
+                thread_context.diagnostic_engine,
+                p->file,
+                DIAG_ERROR,
+                &token,
+                DIAG_LOC_START_OF_TOK,
+                "pointers use '^'",
+                "change this to '^' instead of '*'"
+            );
+
+            parser_advance(p);
+
+            continue;
+        }
+
+        if (token.kind == TOK_CARET) {
             if (modifier_count >= type_modifier_max) {
                 Token token = parser_peek(p);
 

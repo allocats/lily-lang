@@ -7,9 +7,9 @@ libc :: #import "libc";
     LLVM intrinsic for memory functions
 
 */
-memset  :: fn(dest: *void, byte: i8,   size_in_bytes: isize) #intrinsic;
-memcpy  :: fn(dest: *void, src: *void, size_in_bytes: isize) #intrinsic;
-memmove :: fn(dest: *void, src: *void, size_in_bytes: isize) #intrinsic;
+memset  :: fn(dest: ^void, byte: i8,   size_in_bytes: isize) #intrinsic;
+memcpy  :: fn(dest: ^void, src: ^void, size_in_bytes: isize) #intrinsic;
+memmove :: fn(dest: ^void, src: ^void, size_in_bytes: isize) #intrinsic;
 
 is_power_of_two_unsigned :: fn(n: u64) -> bool {
     if n == 0 {
@@ -27,7 +27,7 @@ is_power_of_two_signed :: fn(n: i64) -> bool {
     return (n & (n - 1)) == 0;
 }
 
-alloc :: fn(size_in_bytes: usize) -> *void #must_use {
+alloc :: fn(size_in_bytes: usize) -> ^void #must_use {
     if size_in_bytes == 0 {
         return null;
     }
@@ -35,7 +35,7 @@ alloc :: fn(size_in_bytes: usize) -> *void #must_use {
     return libc.malloc(size_in_bytes);
 }
 
-realloc :: fn(ptr: *void, size_in_bytes: usize) -> *void #must_use {
+realloc :: fn(ptr: ^void, size_in_bytes: usize) -> ^void #must_use {
     if ptr == null || size_in_bytes == 0 {
         return null;
     }
@@ -43,7 +43,7 @@ realloc :: fn(ptr: *void, size_in_bytes: usize) -> *void #must_use {
     return libc.realloc(ptr, size_in_bytes);
 }
 
-calloc :: fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #must_use {
+calloc :: fn(number_of_elements: usize, element_size_in_bytes: usize) -> ^void #must_use {
     if number_of_elements == 0 || element_size_in_bytes == 0 {
         return null;
     }
@@ -51,7 +51,7 @@ calloc :: fn(number_of_elements: usize, element_size_in_bytes: usize) -> *void #
     return libc.calloc(number_of_elements, element_size_in_bytes);
 }
 
-aligned_alloc :: fn(alignment: usize, size_in_bytes: usize) -> *void #must_use {
+aligned_alloc :: fn(alignment: usize, size_in_bytes: usize) -> ^void #must_use {
     assert(is_power_of_two_unsigned(alignment), "Alignment must be a power of two");
 
     if size_in_bytes == 0 {
@@ -61,10 +61,10 @@ aligned_alloc :: fn(alignment: usize, size_in_bytes: usize) -> *void #must_use {
     return libc.aligned_alloc(alignment, size_in_bytes);
 }
 
-free :: fn(ptr: *void) {
+free :: fn(ptr: ^void) {
     libc.free(ptr);
 }
 
-compare :: fn(ptr_a: *void, ptr_b: *void, size_in_bytes: usize) -> bool {
+compare :: fn(ptr_a: ^void, ptr_b: ^void, size_in_bytes: usize) -> bool {
     return libc.memcmp(ptr_a, ptr_b, size_in_bytes) == 0;
 }

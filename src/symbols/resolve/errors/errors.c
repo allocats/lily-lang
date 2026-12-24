@@ -249,7 +249,7 @@ static void type_write(Resolver *r, TypeWriter *tw, TypeId type_id) {
     }
 
     case TYPE_POINTER: {
-        type_writer_printf(tw, "*");
+        type_writer_printf(tw, "^");
         type_write(r, tw, type->as.pointer_type.pointee_id);
         break;
     }

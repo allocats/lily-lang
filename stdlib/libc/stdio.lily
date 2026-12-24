@@ -11,63 +11,63 @@ FILE   :: struct {}
 fpos_t :: struct {}
 
 // 2. Streams
-stdin:  *FILE #foreign;
-stdout: *FILE #foreign;
-stderr: *FILE #foreign;
+stdin:  ^FILE #foreign;
+stdout: ^FILE #foreign;
+stderr: ^FILE #foreign;
 
 // 3. File Access
-fopen   :: fn(path: *u8, mode: *u8) -> *FILE #foreign;
-freopen :: fn(path: *u8, mode: *u8, stream: *FILE) -> *FILE #foreign;
-fclose  :: fn(stream: *FILE) -> i32 #foreign;
-fflush  :: fn(stream: *FILE) -> i32 #foreign;
-setbuf  :: fn(stream: *FILE, buffer: *u8) #foreign;
-setvbuf :: fn(stream: *FILE, buffer: *u8, mode: i32, size: usize) -> i32 #foreign;
+fopen   :: fn(path: ^u8, mode: ^u8) -> ^FILE #foreign;
+freopen :: fn(path: ^u8, mode: ^u8, stream: ^FILE) -> ^FILE #foreign;
+fclose  :: fn(stream: ^FILE) -> i32 #foreign;
+fflush  :: fn(stream: ^FILE) -> i32 #foreign;
+setbuf  :: fn(stream: ^FILE, buffer: ^u8) #foreign;
+setvbuf :: fn(stream: ^FILE, buffer: ^u8, mode: i32, size: usize) -> i32 #foreign;
 
 // 4. Direct Input/Output
-fread   :: fn(buffer: *void, buffer_element_size: usize, number_of_elements: usize, file: *FILE) -> usize #foreign;
-fwrite  :: fn(buffer: *void, buffer_element_size: usize, number_of_elements: usize, file: *FILE) -> usize #foreign;
+fread   :: fn(buffer: ^void, buffer_element_size: usize, number_of_elements: usize, file: ^FILE) -> usize #foreign;
+fwrite  :: fn(buffer: ^void, buffer_element_size: usize, number_of_elements: usize, file: ^FILE) -> usize #foreign;
 
 // 5. Unformatted Input/Output
-fgetc   :: fn(stream: *FILE) -> i32 #foreign;
-fgets   :: fn(buffer: *u8, size: i32, stream: *FILE) -> *u8 #foreign;
-fputc   :: fn(ch: i32, stream: *FILE) -> i32 #foreign;
-fputs   :: fn(str: *u8, stream: *FILE) -> i32 #foreign;
+fgetc   :: fn(stream: ^FILE) -> i32 #foreign;
+fgets   :: fn(buffer: ^u8, size: i32, stream: ^FILE) -> ^u8 #foreign;
+fputc   :: fn(ch: i32, stream: ^FILE) -> i32 #foreign;
+fputs   :: fn(str: ^u8, stream: ^FILE) -> i32 #foreign;
 getchar :: fn() #foreign;
-gets    :: fn(str: *u8) -> *u8 #foreign;
+gets    :: fn(str: ^u8) -> ^u8 #foreign;
 putchar :: fn(ch: i32) -> i32 #foreign;
-puts    :: fn(str: *u8) -> i32 #foreign;
-ungetc  :: fn(ch: i32, stream: *FILE) -> i32 #foreign;
+puts    :: fn(str: ^u8) -> i32 #foreign;
+ungetc  :: fn(ch: i32, stream: ^FILE) -> i32 #foreign;
 
 // 6. Formatted Input/Output
-fscanf  :: fn(stream: *FILE, format: *u8, args: ...) -> i32 #foreign;
-sscanf  :: fn(buffer: *u8, format: *u8, args: ...) -> i32 #foreign;
-scanf   :: fn(format: *u8, args: ...) -> i32 #foreign;
+fscanf  :: fn(stream: ^FILE, format: ^u8, args: ...) -> i32 #foreign;
+sscanf  :: fn(buffer: ^u8, format: ^u8, args: ...) -> i32 #foreign;
+scanf   :: fn(format: ^u8, args: ...) -> i32 #foreign;
 
-fprintf  :: fn(stream: *FILE, format: *u8, args: ...) -> i32 #foreign;
-printf   :: fn(format: *u8, args: ...) -> i32 #foreign;
-sprintf  :: fn(buffer: *u8, format: *u8, args: ...) -> i32 #foreign;
-snprintf :: fn(buffer: *u8, size: usize, format: *u8, args: ...) -> i32 #foreign;
+fprintf  :: fn(stream: ^FILE, format: ^u8, args: ...) -> i32 #foreign;
+printf   :: fn(format: ^u8, args: ...) -> i32 #foreign;
+sprintf  :: fn(buffer: ^u8, format: ^u8, args: ...) -> i32 #foreign;
+snprintf :: fn(buffer: ^u8, size: usize, format: ^u8, args: ...) -> i32 #foreign;
 
-vprintf   :: fn(format: *u8, ap: va_list) -> i32 #foreign;
-vfprintf  :: fn(stream: *FILE, format: *u8, ap: va_list) -> i32 #foreign;
-vsprintf  :: fn(buffer: *u8, format: *u8, ap: va_list) -> i32 #foreign;
-vsnprintf :: fn(buffer: *u8, size: usize, format: *u8, ap: va_list) -> i32 #foreign;
+vprintf   :: fn(format: ^u8, ap: va_list) -> i32 #foreign;
+vfprintf  :: fn(stream: ^FILE, format: ^u8, ap: va_list) -> i32 #foreign;
+vsprintf  :: fn(buffer: ^u8, format: ^u8, ap: va_list) -> i32 #foreign;
+vsnprintf :: fn(buffer: ^u8, size: usize, format: ^u8, ap: va_list) -> i32 #foreign;
 
 // 7. File Positioning
-ftell   :: fn(stream: *FILE) -> i32 #foreign;
-fgetpos :: fn(stream: *FILE, position: *fpos_t) -> i32 #foreign;
-fseek   :: fn(stream: *FILE, offset: i32, origin: i32) -> i32 #foreign;
-fsetpos :: fn(stream: *FILE, position: *fpos_t) -> i32 #foreign;
-rewind  :: fn(stream: *FILE) #foreign;
+ftell   :: fn(stream: ^FILE) -> i32 #foreign;
+fgetpos :: fn(stream: ^FILE, position: ^fpos_t) -> i32 #foreign;
+fseek   :: fn(stream: ^FILE, offset: i32, origin: i32) -> i32 #foreign;
+fsetpos :: fn(stream: ^FILE, position: ^fpos_t) -> i32 #foreign;
+rewind  :: fn(stream: ^FILE) #foreign;
 
 // 8. File Operations
-remove  :: fn(path: *u8) -> i32 #foreign;
-rename  :: fn(path: *u8, new_name: *u8) -> i32 #foreign;
-tmpfile :: fn() -> *FILE #foreign;
-tmpnam  :: fn(path: *u8) -> *u8 #foreign;
+remove  :: fn(path: ^u8) -> i32 #foreign;
+rename  :: fn(path: ^u8, new_name: ^u8) -> i32 #foreign;
+tmpfile :: fn() -> ^FILE #foreign;
+tmpnam  :: fn(path: ^u8) -> ^u8 #foreign;
 
 // 9. Error Handling
-clearerr :: fn(stream: *FILE) #foreign;
-feof     :: fn(stream: *FILE) -> i32 #foreign;
-ferror   :: fn(stream: *FILE) -> i32 #foreign;
-perror   :: fn(str: *u8) #foreign;
+clearerr :: fn(stream: ^FILE) #foreign;
+feof     :: fn(stream: ^FILE) -> i32 #foreign;
+ferror   :: fn(stream: ^FILE) -> i32 #foreign;
+perror   :: fn(str: ^u8) #foreign;
